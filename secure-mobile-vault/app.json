@@ -10,7 +10,11 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.securemobilevault"
+      "bundleIdentifier": "com.anonymous.securemobilevault",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "This app uses Face ID to authenticate you.",
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -43,6 +47,13 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3aa2d9da-e739-4db4-8ee2-2d4075cf0be9"
+      }
+    },
+    "owner": "princedj3"
   }
 }
