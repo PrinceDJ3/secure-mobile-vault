@@ -35,7 +35,7 @@ export default function AuthScreen() {
       } else if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
         setBiometricType('fingerprint');
       } else {
-        setBiometricType('none');
+        setBiometricType('Biometric');
       }
     } catch (error) {
       console.error('Error checking biometric support:', error);

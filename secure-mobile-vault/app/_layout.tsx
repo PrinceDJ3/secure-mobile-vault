@@ -1,8 +1,8 @@
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ActivityIndicator, AppState, AppStateStatus, View } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
 
@@ -37,6 +37,7 @@ function useProtectedRoute() {
 
 export default function RootLayout() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const appState = useRef(AppState.currentState);
 
   const checkAuthStatus = useCallback(async () => {
     try {
@@ -50,6 +51,37 @@ export default function RootLayout() {
 
   useEffect(() => {
     checkAuthStatus();
+  }, [checkAuthStatus]);
+
+  // Clear authentication when app goes to background and re-check when app comes to foreground
+  useEffect(() => {
+    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+      if (
+        appState.current.match(/active|foreground/) &&
+        nextAppState.match(/inactive|background/)
+      ) {
+        // App is going to background - clear authentication
+        try {
+          await SecureStore.deleteItemAsync(AUTH_KEY);
+          setIsAuthenticated(false);
+        } catch (error) {
+          console.error("Error clearing auth on background:", error);
+        }
+      } else if (
+        appState.current.match(/inactive|background/) &&
+        nextAppState === "active"
+      ) {
+        // App is coming to foreground - re-check auth status
+        checkAuthStatus();
+      }
+      appState.current = nextAppState;
+    };
+
+    const subscription = AppState.addEventListener("change", handleAppStateChange);
+
+    return () => {
+      subscription?.remove();
+    };
   }, [checkAuthStatus]);
 
   useProtectedRoute();
