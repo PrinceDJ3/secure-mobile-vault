@@ -1,8 +1,9 @@
+import { LoadingScreen } from "@/components/LoadingScreen";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, AppState, AppStateStatus, View } from "react-native";
+import { AppState, AppStateStatus } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
 
@@ -16,7 +17,7 @@ function useProtectedRoute() {
         const value = await SecureStore.getItemAsync(AUTH_KEY);
         const isAuthenticated = value === "true";
         const inAuthGroup = segments[0] === "(auth)";
-        
+
         if (!isAuthenticated && !inAuthGroup) {
           router.replace("/(auth)");
         } else if (isAuthenticated && inAuthGroup) {
@@ -60,7 +61,6 @@ export default function RootLayout() {
         appState.current.match(/active|foreground/) &&
         nextAppState.match(/inactive|background/)
       ) {
-        // App is going to background - clear authentication
         try {
           await SecureStore.deleteItemAsync(AUTH_KEY);
           setIsAuthenticated(false);
@@ -71,7 +71,6 @@ export default function RootLayout() {
         appState.current.match(/inactive|background/) &&
         nextAppState === "active"
       ) {
-        // App is coming to foreground - re-check auth status
         checkAuthStatus();
       }
       appState.current = nextAppState;
@@ -87,11 +86,7 @@ export default function RootLayout() {
   useProtectedRoute();
 
   if (isAuthenticated === null) {
-    return (
-      <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
-        <ActivityIndicator size="large"/>
-      </View>
-    );
+    return <LoadingScreen />;
   }
 
   return (
@@ -99,6 +94,8 @@ export default function RootLayout() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(auth)"/>
       <Stack.Screen name="(home)"/>
+      <Stack.Screen name="(vault)"/>
+      <Stack.Screen name="(settings)"/>
     </Stack>
   </ThemeProvider>
   );

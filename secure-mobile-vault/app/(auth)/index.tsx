@@ -1,8 +1,10 @@
-import { useRouter } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View, Alert} from "react-native";
-import { useEffect, useState } from "react";
-import * as SecureStore from "expo-secure-store";
+import { AppCard } from "@/components/AppCard";
+import { LoadingScreen } from "@/components/LoadingScreen";
 import * as LocalAuthentication from "expo-local-authentication";
+import { useRouter } from "expo-router";
+import * as SecureStore from "expo-secure-store";
+import { useEffect, useState } from "react";
+import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
 
@@ -64,17 +66,14 @@ export default function AuthScreen() {
       Alert.alert('Error', 'Authentication failed. Please try again.');
     }
   };
+
   if (isChecking) {
-    return (
-      <View style={styles.container}>
-        <Text style={styles.loadingText}>Setting up authentication...</Text>
-      </View>
-    );
+    return <LoadingScreen message="Setting up authentication..." />;
   }
 
   return (
     <View style={styles.container}>
-      <View style={styles.signInCard}>
+      <AppCard style={styles.signInCard} padding={40} borderRadius={20}>
         <Text style={styles.title}>Welcome Back</Text>
         <Text style={styles.subtitle}>
           Sign in using {biometricType || 'biometric authentication'}
@@ -88,7 +87,7 @@ export default function AuthScreen() {
             Authenticate with {biometricType || 'Biometrics'}
           </Text>
         </TouchableOpacity>
-      </View>
+      </AppCard>
     </View>
   );
 }
@@ -101,19 +100,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 20,
   },
-  loadingText: {
-    color: '#FFFFFF',
-    fontSize: 18,
-  },
   signInCard: {
-    backgroundColor: '#1C1C1E', 
-    borderRadius: 20,
-    padding: 40,
     width: '100%',
     maxWidth: 400,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#2C2C2E',
   },
   title: {
     fontSize: 32,
@@ -141,4 +131,3 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
 });
-
