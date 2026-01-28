@@ -135,3 +135,48 @@ export function decryptString(encryptedData: EncryptedData, key: Buffer): string
   return decrypted.toString('utf8');
 }
 
+// verification token to check if the key is correct
+
+export function createKeyCheck(key: Buffer): string {
+  const testData = Buffer.from('VAULT_KEY_CHECK', 'utf8');
+  const encrypted = encrypt(testData, key);
+  return JSON.stringify(encrypted);
+}
+
+export function verifyKey(key: Buffer, keyCheck: string): boolean {
+  try {
+    const encryptedData: EncryptedData = JSON.parse(keyCheck);
+    const decrypted = decrypt(encryptedData, key);
+    return decrypted.toString('utf8') === 'VAULT_KEY_CHECK';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Pack encrypted data into a single buffer for file storage
+ */
+export function packEncryptedData(encryptedData: EncryptedData): Buffer {
+  const iv = Buffer.from(encryptedData.iv, 'base64');
+  const hmac = Buffer.from(encryptedData.hmac, 'base64');
+  const ciphertext = Buffer.from(encryptedData.ciphertext, 'base64');
+
+  return Buffer.concat([iv, hmac, ciphertext]);
+}
+
+/**
+ * Unpack encrypted data from a buffer
+ */
+export function unpackEncryptedData(packed: Buffer): EncryptedData {
+  const HMAC_LENGTH = 32;
+
+  const iv = packed.subarray(0, IV_LENGTH);
+  const hmac = packed.subarray(IV_LENGTH, IV_LENGTH + HMAC_LENGTH);
+  const ciphertext = packed.subarray(IV_LENGTH + HMAC_LENGTH);
+
+  return {
+    iv: iv.toString('base64'),
+    hmac: hmac.toString('base64'),
+    ciphertext: ciphertext.toString('base64'),
+  };
+}
