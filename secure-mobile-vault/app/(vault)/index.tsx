@@ -37,81 +37,99 @@ const addOptions: AddOption[] = [
 
 export default function VaultScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
+  const [isPicking, setIsPicking] = useState(false);
 
   const pickPhotos = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
-    if (status !== "granted") {
-      Alert.alert(
-        "Permission Required",
-        "Please allow access to your photo library to add photos."
-      );
-      return;
-    }
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      
+      if (status !== "granted") {
+        Alert.alert(
+          "Permission Required",
+          "Please allow access to your photo library to add photos."
+        );
+        return;
+      }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      quality: 1,
-    });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        quality: 1,
+      });
 
-    if (!result.canceled && result.assets.length > 0) {
-      // TODO: Connect to vault logic
-      console.log("Selected photos:", result.assets);
-      Alert.alert(
-        "Photos Selected",
-        `${result.assets.length} photo(s) selected. Vault upload coming soon!`
-      );
+      if (!result.canceled && result.assets.length > 0) {
+        // TODO: Connect to vault logic
+        console.log("Selected photos:", result.assets);
+        Alert.alert(
+          "Photos Selected",
+          `${result.assets.length} photo(s) selected. Vault upload coming soon!`
+        );
+      }
+    } catch (error) {
+      console.error("Error picking photos:", error);
+      Alert.alert("Error", "Failed to open photo picker. Please try again.");
     }
   };
 
   const pickVideos = async () => {
-    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
-    if (status !== "granted") {
-      Alert.alert(
-        "Permission Required",
-        "Please allow access to your photo library to add videos."
-      );
-      return;
-    }
+    try {
+      const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      
+      if (status !== "granted") {
+        Alert.alert(
+          "Permission Required",
+          "Please allow access to your photo library to add videos."
+        );
+        return;
+      }
 
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["videos"],
-      allowsMultipleSelection: true,
-      quality: 1,
-    });
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsMultipleSelection: true,
+        quality: 1,
+      });
 
-    if (!result.canceled && result.assets.length > 0) {
-      // TODO: Connect to vault logic
-      console.log("Selected videos:", result.assets);
-      Alert.alert(
-        "Videos Selected",
-        `${result.assets.length} video(s) selected. Vault upload coming soon!`
-      );
+      if (!result.canceled && result.assets.length > 0) {
+        // TODO: Connect to vault logic
+        console.log("Selected videos:", result.assets);
+        Alert.alert(
+          "Videos Selected",
+          `${result.assets.length} video(s) selected. Vault upload coming soon!`
+        );
+      }
+    } catch (error) {
+      console.error("Error picking videos:", error);
+      Alert.alert("Error", "Failed to open video picker. Please try again.");
     }
   };
 
   const pickFiles = async () => {
-    const result = await DocumentPicker.getDocumentAsync({
-      multiple: true,
-      copyToCacheDirectory: true,
-    });
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        multiple: true,
+        copyToCacheDirectory: true,
+      });
 
-    if (!result.canceled && result.assets.length > 0) {
-      // TODO: Connect to vault logic
-      console.log("Selected files:", result.assets);
-      Alert.alert(
-        "Files Selected",
-        `${result.assets.length} file(s) selected. Vault upload coming soon!`
-      );
+      if (!result.canceled && result.assets.length > 0) {
+        // TODO: Connect to vault logic
+        console.log("Selected files:", result.assets);
+        Alert.alert(
+          "Files Selected",
+          `${result.assets.length} file(s) selected. Vault upload coming soon!`
+        );
+      }
+    } catch (error) {
+      console.error("Error picking files:", error);
+      Alert.alert("Error", "Failed to open file picker. Please try again.");
     }
   };
 
   const handleOptionPress = async (optionId: string) => {
-    setShowAddModal(false);
-    
-    setTimeout(async () => {
+    if (isPicking) return; // Prevent multiple simultaneous picks
+
+    setIsPicking(true);
+
+    try {
       switch (optionId) {
         case "photos":
           await pickPhotos();
@@ -123,7 +141,10 @@ export default function VaultScreen() {
           await pickFiles();
           break;
       }
-    }, 300);
+    } finally {
+      setIsPicking(false);
+      setShowAddModal(false);
+    }
   };
 
   return (
@@ -141,7 +162,6 @@ export default function VaultScreen() {
         />
       </ScrollView>
 
-      {/* Floating Action Button */}
       <TouchableOpacity
         style={styles.fab}
         onPress={() => setShowAddModal(true)}
@@ -160,7 +180,7 @@ export default function VaultScreen() {
           style={styles.modalOverlay}
           onPress={() => setShowAddModal(false)}
         >
-          <View style={styles.modalContent}>
+          <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add to Vault</Text>
               <TouchableOpacity onPress={() => setShowAddModal(false)}>
@@ -187,7 +207,7 @@ export default function VaultScreen() {
                 <Ionicons name="chevron-forward" size={20} color="#444" />
               </TouchableOpacity>
             ))}
-          </View>
+          </Pressable>
         </Pressable>
       </Modal>
 
