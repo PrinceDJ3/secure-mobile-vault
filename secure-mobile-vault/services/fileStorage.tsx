@@ -67,4 +67,44 @@ export async function readEncryptedFile(
   return decrypt(encryptedData, key);
 }
 
+export async function saveThumbnail(
+  id: string,
+  data: Buffer,
+  key: Buffer,
+): Promise<string> {
+  const encryptedData = encrypt(data, key);
+  const packed = packEncryptedData(encryptedData);
+  const filePath = getThumbnailPath(id);
 
+  await FS.writeAsStringAsync(filePath, packed.toString("base64"), {
+    encoding: FS.EncodingType.Base64,
+  });
+
+  return filePath;
+}
+
+export async function readThumbnail(
+  filePath: string,
+  key: Buffer,
+): Promise<Buffer> {
+  return readEncryptedFile(filePath, key);
+}
+
+export async function deleteEncryptedFile(filePath: string): Promise<void> {
+  const info = await FS.getInfoAsync(filePath);
+  if (info.exists) {
+    await FS.deleteAsync(filePath);
+  }
+}
+
+export async function deleteVaultItemFiles(
+  id: string,
+  thumbnailPath: string | null,
+): Promise<void> {
+  const filePath = getEncryptedFilePath(id);
+  await deleteEncryptedFile(filePath);
+
+  if (thumbnailPath) {
+    await deleteEncryptedFile(thumbnailPath);
+  }
+}
