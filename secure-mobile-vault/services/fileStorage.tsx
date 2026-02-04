@@ -108,3 +108,48 @@ export async function deleteVaultItemFiles(
     await deleteEncryptedFile(thumbnailPath);
   }
 }
+
+export async function importAndEncryptFile(
+  sourceUri: string,
+  id: string,
+  key: Buffer,
+): Promise<{ filePath: string; fileSize: number }> {
+  const base64Content = await FS.readAsStringAsync(sourceUri, {
+    encoding: FS.EncodingType.Base64,
+  });
+
+  const fileData = Buffer.from(base64Content, "base64");
+  const fileSize = fileData.length;
+
+  const filePath = await saveEncryptedFile(id, fileData, key);
+
+  return { filePath, fileSize };
+}
+
+export async function exportDecryptedFile(
+  encryptedPath: string,
+  key: Buffer,
+  outputFileName: string,
+): Promise<string> {
+  const decryptedData = await readEncryptedFile(encryptedPath, key);
+
+  const tempDir = `${FS.cacheDirectory}temp/`;
+  await ensureDirectoryExists(tempDir);
+
+  const outputPath = `${tempDir}${outputFileName}`;
+
+  await FS.writeAsStringAsync(outputPath, decryptedData.toString("base64"), {
+    encoding: FS.EncodingType.Base64,
+  });
+
+  return outputPath;
+}
+
+export async function cleanupTempFiles(): Promise<void> {
+  const tempDir = `${FS.cacheDirectory}temp/`;
+  const info = await FS.getInfoAsync(tempDir);
+
+  if (info.exists) {
+    await FS.deleteAsync(tempDir, { idempotent: true });
+  }
+}
