@@ -1,5 +1,5 @@
 import * as Crypto from "expo-crypto";
-import { getDatabase, VaultItem } from "./database";
+import { Folder, getDatabase, VaultItem } from "./database";
 import { deleteVaultItemFiles } from "./fileStorage";
 
 export function generateId(): string {
@@ -139,4 +139,40 @@ export async function renameVaultItem(
     "UPDATE vault_items SET name = ?, updated_at = ? WHERE id = ?",
     [newName, now(), id],
   );
+}
+
+//FOLDERS
+
+export interface CreateFolderInput {
+  name: string;
+  color?: string;
+  icon?: string;
+  parent_id?: string;
+}
+
+export async function createFolder(input: CreateFolderInput): Promise<Folder> {
+  const db = await getDatabase();
+  const id = generateId();
+  const timestamp = now();
+
+  await db.runAsync(
+    `INSERT INTO folders (id, name, color, icon, parent_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      id,
+      input.name,
+      input.color || null,
+      input.icon || null,
+      input.parent_id || null,
+      timestamp,
+      timestamp,
+    ]
+  );
+
+  return getFolderById(id) as Promise<Folder>;
+}
+
+export async function getFolderById(id: string): Promise<Folder | null> {
+  const db = await getDatabase();
+  return db.getFirstAsync<Folder>('SELECT * FROM folders WHERE id = ?', [id]);
 }
