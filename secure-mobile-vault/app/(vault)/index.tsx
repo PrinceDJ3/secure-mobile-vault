@@ -5,7 +5,24 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import React, { useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+
+const colors = {
+  background: "#000000",
+  surface: "#1C1C1E",
+  surfaceSecondary: "#2C2C2E",
+  primary: "#007AFF",
+  primaryMuted: "rgba(0, 122, 255, 0.15)",
+  primaryDisabled: "#1A3A5C",
+  textPrimary: "#FFFFFF",
+  textSecondary: "#888",
+  textDisabled: "#555",
+  border: "#2C2C2E",
+  overlay: "rgba(0, 0, 0, 0.7)",
+  folderYellow: "#FFD60A",
+  folderYellowMuted: "rgba(255, 214, 10, 0.12)",
+  chevron: "#444",
+};
 
 type AddOption = {
   id: string;
@@ -43,6 +60,8 @@ const addOptions: AddOption[] = [
 
 export default function VaultScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
+  const [folderName, setFolderName] = useState("");
   const [isPicking, setIsPicking] = useState(false);
 
   const pickPhotos = async () => {
@@ -131,8 +150,9 @@ export default function VaultScreen() {
   };
 
   const handleOptionPress = async (optionId: string) => {
-    if (optionId === "folder") {  
+    if (optionId === "folder") {
       setShowAddModal(false);
+      setShowCreateFolderModal(true);
       return;
     }
     if (isPicking) return; // Prevent multiple simultaneous picks
@@ -177,7 +197,7 @@ export default function VaultScreen() {
         onPress={() => setShowAddModal(true)}
         activeOpacity={0.8}
       >
-        <Ionicons name="add" size={28} color="#fff" />
+        <Ionicons name="add" size={28} color={colors.textPrimary} />
       </TouchableOpacity>
 
       <Modal
@@ -194,7 +214,7 @@ export default function VaultScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add to Vault</Text>
               <TouchableOpacity onPress={() => setShowAddModal(false)}>
-                <Ionicons name="close" size={24} color="#888" />
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
 
@@ -206,7 +226,7 @@ export default function VaultScreen() {
                 activeOpacity={0.7}
               >
                 <View style={styles.optionIconContainer}>
-                  <Ionicons name={option.icon} size={24} color="#007AFF" />
+                  <Ionicons name={option.icon} size={24} color={colors.primary} />
                 </View>
                 <View style={styles.optionTextContainer}>
                   <Text style={styles.optionLabel}>{option.label}</Text>
@@ -214,9 +234,93 @@ export default function VaultScreen() {
                     {option.description}
                   </Text>
                 </View>
-                <Ionicons name="chevron-forward" size={20} color="#444" />
+                <Ionicons name="chevron-forward" size={20} color={colors.chevron} />
               </TouchableOpacity>
             ))}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Create Folder Modal */}
+      <Modal
+        visible={showCreateFolderModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => {
+          setShowCreateFolderModal(false);
+          setFolderName("");
+        }}
+      >
+        <Pressable
+          style={styles.modalOverlay}
+          onPress={() => {
+            setShowCreateFolderModal(false);
+            setFolderName("");
+          }}
+        >
+          <Pressable
+            style={styles.modalContent}
+            onPress={(e) => e.stopPropagation()}
+          >
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>New Folder</Text>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowCreateFolderModal(false);
+                  setFolderName("");
+                }}
+              >
+                <Ionicons name="close" size={24} color={colors.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.createFolderBody}>
+              <View style={styles.folderPreviewIcon}>
+                <Ionicons name="folder" size={48} color={colors.folderYellow} />
+              </View>
+
+              <TextInput
+                style={styles.folderNameInput}
+                placeholder="Folder name"
+                placeholderTextColor={colors.textSecondary}
+                value={folderName}
+                onChangeText={setFolderName}
+                autoFocus
+                maxLength={50}
+                returnKeyType="done"
+              />
+
+              <View style={styles.createFolderActions}>
+                <TouchableOpacity
+                  style={styles.cancelButton}
+                  onPress={() => {
+                    setShowCreateFolderModal(false);
+                    setFolderName("");
+                  }}
+                  activeOpacity={0.7}
+                >
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.createButton,
+                    !folderName.trim() && styles.createButtonDisabled,
+                  ]}
+                  activeOpacity={0.7}
+                  disabled={!folderName.trim()}
+                >
+                  <Text
+                    style={[
+                      styles.createButtonText,
+                      !folderName.trim() && styles.createButtonTextDisabled,
+                    ]}
+                  >
+                    Create
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -229,7 +333,7 @@ export default function VaultScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: colors.background,
   },
   scrollView: {
     flex: 1,
@@ -245,10 +349,10 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: "#007AFF",
+    backgroundColor: colors.primary,
     justifyContent: "center",
     alignItems: "center",
-    shadowColor: "#007AFF",
+    shadowColor: colors.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
@@ -256,11 +360,11 @@ const styles = StyleSheet.create({
   },
   modalOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0, 0, 0, 0.7)",
+    backgroundColor: colors.overlay,
     justifyContent: "flex-end",
   },
   modalContent: {
-    backgroundColor: "#1C1C1E",
+    backgroundColor: colors.surface,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 40,
@@ -271,12 +375,12 @@ const styles = StyleSheet.create({
     alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#2C2C2E",
+    borderBottomColor: colors.border,
   },
   modalTitle: {
     fontSize: 18,
     fontWeight: "600",
-    color: "#fff",
+    color: colors.textPrimary,
   },
   optionRow: {
     flexDirection: "row",
@@ -288,7 +392,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 12,
-    backgroundColor: "rgba(0, 122, 255, 0.15)",
+    backgroundColor: colors.primaryMuted,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 14,
@@ -299,11 +403,69 @@ const styles = StyleSheet.create({
   optionLabel: {
     fontSize: 16,
     fontWeight: "500",
-    color: "#fff",
+    color: colors.textPrimary,
     marginBottom: 2,
   },
   optionDescription: {
     fontSize: 13,
-    color: "#888",
+    color: colors.textSecondary,
+  },
+  createFolderBody: {
+    padding: 24,
+    alignItems: "center",
+  },
+  folderPreviewIcon: {
+    width: 80,
+    height: 80,
+    borderRadius: 20,
+    backgroundColor: colors.folderYellowMuted,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 20,
+  },
+  folderNameInput: {
+    width: "100%",
+    backgroundColor: colors.surfaceSecondary,
+    borderRadius: 12,
+    padding: 16,
+    fontSize: 16,
+    color: colors.textPrimary,
+    textAlign: "center",
+    marginBottom: 24,
+  },
+  createFolderActions: {
+    flexDirection: "row",
+    gap: 12,
+    width: "100%",
+  },
+  cancelButton: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: "center",
+  },
+  cancelButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.textPrimary,
+  },
+  createButton: {
+    flex: 1,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    alignItems: "center",
+  },
+  createButtonDisabled: {
+    backgroundColor: colors.primaryDisabled,
+  },
+  createButtonText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.textPrimary,
+  },
+  createButtonTextDisabled: {
+    color: colors.textDisabled,
   },
 });
