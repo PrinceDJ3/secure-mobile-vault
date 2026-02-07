@@ -1,11 +1,11 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { createFolder } from "@/services";
+import { createFolder, getRootFolders, type Folder } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 const colors = {
@@ -65,6 +65,20 @@ export default function VaultScreen() {
   const [folderName, setFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
+  const [folders, setFolders] = useState<Folder[]>([]);
+
+  const loadFolders = useCallback(async () => {
+    try {
+      const result = await getRootFolders();
+      setFolders(result);
+    } catch (error) {
+      console.error("Error loading folders:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadFolders();
+  }, [loadFolders]);
 
   const handleCreateFolder = async () => {
     const trimmed = folderName.trim();
@@ -78,6 +92,7 @@ export default function VaultScreen() {
       await createFolder({ name: trimmed });
       setFolderName("");
       setShowCreateFolderModal(false);
+      await loadFolders();
     } catch (error) {
       console.error("Error creating folder:", error);
       Alert.alert("Error", "Failed to create folder. Please try again.");
@@ -207,11 +222,36 @@ export default function VaultScreen() {
       >
         <ScreenHeader title="Vault" subtitle="Your secure storage" />
 
-        <EmptyState
-          icon="lock-closed"
-          title="Your Vault is Empty"
-          description="This is where your secure items will be stored"
-        />
+        {/* Folder grid */}
+        {folders.length > 0 && (
+          <View style={styles.foldersSection}>
+            <Text style={styles.sectionLabel}>Folders</Text>
+            <View style={styles.folderGrid}>
+              {folders.map((folder) => (
+                <View key={folder.id} style={styles.folderCard}>
+                  <View style={styles.folderIconContainer}>
+                    <Ionicons
+                      name="folder"
+                      size={32}
+                      color={folder.color || colors.folderYellow}
+                    />
+                  </View>
+                  <Text style={styles.folderName} numberOfLines={1}>
+                    {folder.name}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+
+        {folders.length === 0 && (
+          <EmptyState
+            icon="lock-closed"
+            title="Your Vault is Empty"
+            description="This is where your secure items will be stored"
+          />
+        )}
       </ScrollView>
 
       <TouchableOpacity
@@ -365,6 +405,7 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: 20,
     paddingTop: 60,
+    paddingBottom: 120,
   },
   fab: {
     position: "absolute",
@@ -433,6 +474,46 @@ const styles = StyleSheet.create({
   optionDescription: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  // Folders
+  foldersSection: {
+    marginBottom: 24,
+  },
+  sectionLabel: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#8E8E93",
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    marginBottom: 12,
+    paddingLeft: 4,
+  },
+  folderGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  folderCard: {
+    width: "47%",
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 16,
+    alignItems: "center",
+  },
+  folderIconContainer: {
+    width: 56,
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: colors.folderYellowMuted,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  folderName: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: colors.textPrimary,
+    textAlign: "center",
   },
   createFolderBody: {
     padding: 24,
