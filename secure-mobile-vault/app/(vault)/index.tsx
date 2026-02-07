@@ -6,7 +6,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 const colors = {
   background: "#000000",
@@ -389,17 +389,21 @@ export default function VaultScreen() {
           setFolderName("");
         }}
       >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => {
-            setShowCreateFolderModal(false);
-            setFolderName("");
-          }}
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
         >
           <Pressable
-            style={styles.modalContent}
-            onPress={(e) => e.stopPropagation()}
+            style={styles.modalOverlay}
+            onPress={() => {
+              setShowCreateFolderModal(false);
+              setFolderName("");
+            }}
           >
+            <Pressable
+              style={styles.modalContent}
+              onPress={(e) => e.stopPropagation()}
+            >
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>New Folder</Text>
               <TouchableOpacity
@@ -461,8 +465,9 @@ export default function VaultScreen() {
                 </TouchableOpacity>
               </View>
             </View>
+            </Pressable>
           </Pressable>
-        </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       <CustomTabBar />
