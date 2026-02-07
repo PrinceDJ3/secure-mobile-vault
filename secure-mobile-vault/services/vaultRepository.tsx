@@ -176,3 +176,82 @@ export async function getFolderById(id: string): Promise<Folder | null> {
   const db = await getDatabase();
   return db.getFirstAsync<Folder>('SELECT * FROM folders WHERE id = ?', [id]);
 }
+export async function getRootFolders(): Promise<Folder[]> {
+  const db = await getDatabase();
+  return db.getAllAsync<Folder>(
+    'SELECT * FROM folders WHERE parent_id IS NULL AND deleted_at IS NULL ORDER BY name'
+  );
+}
+
+export async function getChildFolders(parentId: string): Promise<Folder[]> {
+  const db = await getDatabase();
+  return db.getAllAsync<Folder>(
+    'SELECT * FROM folders WHERE parent_id = ? AND deleted_at IS NULL ORDER BY name',
+    [parentId]
+  );
+}
+
+export async function getAllFolders(): Promise<Folder[]> {
+  const db = await getDatabase();
+  return db.getAllAsync<Folder>(
+    'SELECT * FROM folders WHERE deleted_at IS NULL ORDER BY name'
+  );
+}
+
+export async function updateFolder(
+  id: string,
+  updates: Partial<Pick<Folder, 'name' | 'color' | 'icon' | 'parent_id'>>
+): Promise<void> {
+  const db = await getDatabase();
+  const fields: string[] = [];
+  const values: (string | null)[] = [];
+
+  if (updates.name !== undefined) {
+    fields.push('name = ?');
+    values.push(updates.name);
+  }
+  if (updates.color !== undefined) {
+    fields.push('color = ?');
+    values.push(updates.color);
+  }
+  if (updates.icon !== undefined) {
+    fields.push('icon = ?');
+    values.push(updates.icon);
+  }
+  if (updates.parent_id !== undefined) {
+    fields.push('parent_id = ?');
+    values.push(updates.parent_id);
+  }
+
+  if (fields.length > 0) {
+    fields.push('updated_at = ?');
+    values.push(now());
+    values.push(id);
+
+    await db.runAsync(
+      `UPDATE folders SET ${fields.join(', ')} WHERE id = ?`,
+      values
+    );
+  }
+}
+
+export async function deleteFolder(id: string): Promise<void> {
+  const db = await getDatabase();
+  const folder = await getFolderById(id);
+
+  if (folder) {
+    // Move items in this folder to parent folder
+    await db.runAsync(
+      'UPDATE vault_items SET folder_id = ?, updated_at = ? WHERE folder_id = ?',
+      [folder.parent_id, now(), id]
+    );
+
+    // Move child folders to parent folder
+    await db.runAsync(
+      'UPDATE folders SET parent_id = ?, updated_at = ? WHERE parent_id = ?',
+      [folder.parent_id, now(), id]
+    );
+
+    await db.runAsync('DELETE FROM folders WHERE id = ?', [id]);
+  }
+}
