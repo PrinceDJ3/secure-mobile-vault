@@ -1,7 +1,7 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { createFolder, getChildFolders, getRootFolders, type Folder } from "@/services";
+import { createFolder, deleteFolder, getChildFolders, getRootFolders, type Folder } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -238,6 +238,29 @@ export default function VaultScreen() {
     }
   };
 
+  const handleFolderLongPress = (folder: Folder) => {
+    Alert.alert(
+      "Delete Folder",
+      `Are you sure you want to delete "${folder.name}"? Items inside will be moved to the parent folder.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              await deleteFolder(folder.id);
+              await loadFolders();
+            } catch (error) {
+              console.error("Error deleting folder:", error);
+              Alert.alert("Error", "Failed to delete folder. Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  };
+
   const isInsideFolder = currentFolderId !== null;
 
   return (
@@ -271,6 +294,7 @@ export default function VaultScreen() {
                   key={folder.id}
                   style={styles.folderCard}
                   onPress={() => navigateIntoFolder(folder)}
+                  onLongPress={() => handleFolderLongPress(folder)}
                   activeOpacity={0.7}
                 >
                   <View style={styles.folderIconContainer}>
