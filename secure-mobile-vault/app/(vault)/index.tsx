@@ -1,6 +1,7 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { createFolder } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -62,7 +63,28 @@ export default function VaultScreen() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
+  const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
+
+  const handleCreateFolder = async () => {
+    const trimmed = folderName.trim();
+    if (!trimmed) {
+      Alert.alert("Invalid Name", "Please enter a folder name.");
+      return;
+    }
+
+    setIsCreatingFolder(true);
+    try {
+      await createFolder({ name: trimmed });
+      setFolderName("");
+      setShowCreateFolderModal(false);
+    } catch (error) {
+      console.error("Error creating folder:", error);
+      Alert.alert("Error", "Failed to create folder. Please try again.");
+    } finally {
+      setIsCreatingFolder(false);
+    }
+  };
 
   const pickPhotos = async () => {
     try {
@@ -288,6 +310,7 @@ export default function VaultScreen() {
                 autoFocus
                 maxLength={50}
                 returnKeyType="done"
+                onSubmitEditing={handleCreateFolder}
               />
 
               <View style={styles.createFolderActions}>
@@ -307,8 +330,9 @@ export default function VaultScreen() {
                     styles.createButton,
                     !folderName.trim() && styles.createButtonDisabled,
                   ]}
+                  onPress={handleCreateFolder}
                   activeOpacity={0.7}
-                  disabled={!folderName.trim()}
+                  disabled={!folderName.trim() || isCreatingFolder}
                 >
                   <Text
                     style={[
@@ -316,7 +340,7 @@ export default function VaultScreen() {
                       !folderName.trim() && styles.createButtonTextDisabled,
                     ]}
                   >
-                    Create
+                    {isCreatingFolder ? "Creating..." : "Create"}
                   </Text>
                 </TouchableOpacity>
               </View>
