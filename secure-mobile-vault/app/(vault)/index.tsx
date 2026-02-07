@@ -16,6 +16,12 @@ type AddOption = {
 
 const addOptions: AddOption[] = [
   {
+    id: "folder",
+    icon: "folder-open",
+    label: "Folder",
+    description: "Create a new folder to organise items",
+  },
+  {
     id: "photos",
     icon: "images",
     label: "Photos",
@@ -125,6 +131,10 @@ export default function VaultScreen() {
   };
 
   const handleOptionPress = async (optionId: string) => {
+    if (optionId === "folder") {  
+      setShowAddModal(false);
+      return;
+    }
     if (isPicking) return; // Prevent multiple simultaneous picks
 
     setIsPicking(true);
