@@ -1,7 +1,7 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { createFolder, getRootFolders, type Folder } from "@/services";
+import { createFolder, getChildFolders, getRootFolders, type Folder } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -66,19 +66,40 @@ export default function VaultScreen() {
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  const [folderStack, setFolderStack] = useState<
+    { id: string | null; name: string }[]
+  >([]);
 
   const loadFolders = useCallback(async () => {
     try {
-      const result = await getRootFolders();
+      const result =
+        currentFolderId === null ? await getRootFolders() : await getChildFolders(currentFolderId);
       setFolders(result);
     } catch (error) {
       console.error("Error loading folders:", error);
     }
-  }, []);
+  }, [currentFolderId]);
 
   useEffect(() => {
     loadFolders();
   }, [loadFolders]);
+
+  const navigateIntoFolder = (folder: Folder) => {
+    setFolderStack((prev) => [
+      ...prev,
+      { id: currentFolderId, name: currentFolderId ? "Back" : "Vault" },
+    ]);
+    setCurrentFolderId(folder.id);
+  };
+
+  const navigateBack = () => {
+    const prev = folderStack[folderStack.length - 1];
+    if (prev) {
+      setFolderStack((stack) => stack.slice(0, -1));
+      setCurrentFolderId(prev.id);
+    }
+  };
 
   const handleCreateFolder = async () => {
     const trimmed = folderName.trim();
@@ -89,7 +110,10 @@ export default function VaultScreen() {
 
     setIsCreatingFolder(true);
     try {
-      await createFolder({ name: trimmed });
+      await createFolder({
+        name: trimmed,
+        parent_id: currentFolderId ?? undefined,
+      });
       setFolderName("");
       setShowCreateFolderModal(false);
       await loadFolders();
@@ -214,13 +238,28 @@ export default function VaultScreen() {
     }
   };
 
+  const isInsideFolder = currentFolderId !== null;
+
   return (
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.contentContainer}
       >
-        <ScreenHeader title="Vault" subtitle="Your secure storage" />
+        {isInsideFolder ? (
+          <View style={styles.folderHeader}>
+            <TouchableOpacity
+              style={styles.backButton}
+              onPress={navigateBack}
+              activeOpacity={0.7}
+            >
+              <Ionicons name="chevron-back" size={24} color={colors.primary} />
+              <Text style={styles.backText}>Back</Text>
+            </TouchableOpacity>
+          </View>
+        ) : (
+          <ScreenHeader title="Vault" subtitle="Your secure storage" />
+        )}
 
         {/* Folder grid */}
         {folders.length > 0 && (
@@ -228,7 +267,12 @@ export default function VaultScreen() {
             <Text style={styles.sectionLabel}>Folders</Text>
             <View style={styles.folderGrid}>
               {folders.map((folder) => (
-                <View key={folder.id} style={styles.folderCard}>
+                <TouchableOpacity
+                  key={folder.id}
+                  style={styles.folderCard}
+                  onPress={() => navigateIntoFolder(folder)}
+                  activeOpacity={0.7}
+                >
                   <View style={styles.folderIconContainer}>
                     <Ionicons
                       name="folder"
@@ -239,17 +283,25 @@ export default function VaultScreen() {
                   <Text style={styles.folderName} numberOfLines={1}>
                     {folder.name}
                   </Text>
-                </View>
+                </TouchableOpacity>
               ))}
             </View>
           </View>
         )}
 
-        {folders.length === 0 && (
+        {folders.length === 0 && !isInsideFolder && (
           <EmptyState
             icon="lock-closed"
             title="Your Vault is Empty"
             description="This is where your secure items will be stored"
+          />
+        )}
+
+        {folders.length === 0 && isInsideFolder && (
+          <EmptyState
+            icon="folder-open-outline"
+            title="Folder is Empty"
+            description="Add files or create subfolders here"
           />
         )}
       </ScrollView>
@@ -474,6 +526,20 @@ const styles = StyleSheet.create({
   optionDescription: {
     fontSize: 13,
     color: colors.textSecondary,
+  },
+  // Folder navigation header
+  folderHeader: {
+    marginBottom: 24,
+  },
+  backButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  backText: {
+    fontSize: 17,
+    color: colors.primary,
+    marginLeft: 4,
   },
   // Folders
   foldersSection: {
