@@ -1,5 +1,9 @@
 import { AppCard } from "@/components/AppCard";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useVault } from "@/context/VaultContext";
+import { initialiseVaultStorage } from "@/services";
+import { Buffer } from "buffer";
+import * as ExpoCrypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
 import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -7,11 +11,13 @@ import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
+const ENCRYPTION_KEY_STORE = "VAULT_ENCRYPTION_KEY";
 
 export default function AuthScreen() {
   const [biometricType, setBiometricType] = useState('')
   const [isChecking, setIsChecking] = useState(true)
   const router = useRouter();
+  const { setEncryptionKey } = useVault();
 
   useEffect(() => {
     checkBiometricSupport();
@@ -47,6 +53,19 @@ export default function AuthScreen() {
     }
   };
 
+  const loadOrCreateEncryptionKey = async (): Promise<Buffer> => {
+    const existing = await SecureStore.getItemAsync(ENCRYPTION_KEY_STORE);
+    if (existing) {
+      return Buffer.from(existing, "base64");
+    }
+
+    // First time: generate a random 256-bit key
+    const randomBytes = ExpoCrypto.getRandomBytes(32);
+    const key = Buffer.from(randomBytes);
+    await SecureStore.setItemAsync(ENCRYPTION_KEY_STORE, key.toString("base64"));
+    return key;
+  };
+
   const handleBiometricAuth = async () => {
     try {
       const result = await LocalAuthentication.authenticateAsync({
@@ -56,6 +75,10 @@ export default function AuthScreen() {
         cancelLabel: 'Cancel',
       });
       if (result.success) {
+        const key = await loadOrCreateEncryptionKey();
+        setEncryptionKey(key);
+        await initialiseVaultStorage();
+
         await SecureStore.setItemAsync(AUTH_KEY, 'true');
         router.replace('/(home)');
       } else {

@@ -1,4 +1,5 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { VaultProvider } from "@/context/VaultContext";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -90,14 +91,16 @@ export default function RootLayout() {
   }
 
   return (
-  <ThemeProvider value={DarkTheme}>
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(auth)"/>
-      <Stack.Screen name="(home)"/>
-      <Stack.Screen name="(vault)"/>
-      <Stack.Screen name="(settings)"/>
-    </Stack>
-  </ThemeProvider>
+  <VaultProvider>
+    <ThemeProvider value={DarkTheme}>
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(auth)"/>
+        <Stack.Screen name="(home)"/>
+        <Stack.Screen name="(vault)"/>
+        <Stack.Screen name="(settings)"/>
+      </Stack>
+    </ThemeProvider>
+  </VaultProvider>
   );
   
 }
