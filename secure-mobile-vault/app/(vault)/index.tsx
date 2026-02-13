@@ -2,7 +2,7 @@ import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useVault } from "@/context/VaultContext";
-import { createFolder, createVaultItem, deleteFolder, generateId, getChildFolders, getRootFolders, importAndEncryptFile, type Folder } from "@/services";
+import { createFolder, createVaultItem, deleteFolder, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, type Folder, type VaultItem } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -80,6 +80,7 @@ export default function VaultScreen() {
   const [isPicking, setIsPicking] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderStack, setFolderStack] = useState<
     { id: string | null; name: string }[]
@@ -95,9 +96,22 @@ export default function VaultScreen() {
     }
   }, [currentFolderId]);
 
+  const loadVaultItems = useCallback(async () => {
+    try {
+      const items = await getVaultItemsByFolder(currentFolderId);
+      setVaultItems(items);
+    } catch (error) {
+      console.error("Error loading vault items:", error);
+    }
+  }, [currentFolderId]);
+
+  const loadContent = useCallback(async () => {
+    await Promise.all([loadFolders(), loadVaultItems()]);
+  }, [loadFolders, loadVaultItems]);
+
   useEffect(() => {
-    loadFolders();
-  }, [loadFolders]);
+    loadContent();
+  }, [loadContent]);
 
   const navigateIntoFolder = (folder: Folder) => {
     setFolderStack((prev) => [
@@ -154,6 +168,7 @@ export default function VaultScreen() {
         successCount++;
       }
 
+      await loadContent();
       Alert.alert("Success", `${successCount} item(s) added to vault.`);
     } catch (error) {
       console.error("Error importing files:", error);
@@ -161,6 +176,9 @@ export default function VaultScreen() {
         "Error",
         `Failed to import some files. ${successCount} of ${assets.length} succeeded.`
       );
+      if (successCount > 0) {
+        await loadContent();
+      }
     } finally {
       setIsImporting(false);
     }
@@ -181,7 +199,7 @@ export default function VaultScreen() {
       });
       setFolderName("");
       setShowCreateFolderModal(false);
-      await loadFolders();
+      await loadContent();
     } catch (error) {
       console.error("Error creating folder:", error);
       Alert.alert("Error", "Failed to create folder. Please try again.");
@@ -307,7 +325,7 @@ export default function VaultScreen() {
           onPress: async () => {
             try {
               await deleteFolder(folder.id);
-              await loadFolders();
+              await loadContent();
             } catch (error) {
               console.error("Error deleting folder:", error);
               Alert.alert("Error", "Failed to delete folder. Please try again.");
@@ -370,7 +388,42 @@ export default function VaultScreen() {
           </View>
         )}
 
-        {folders.length === 0 && !isInsideFolder && (
+        {/* Vault items list */}
+        {vaultItems.length > 0 && (
+          <View style={styles.itemsSection}>
+            <Text style={styles.sectionLabel}>Files</Text>
+            {vaultItems.map((item) => (
+              <View key={item.id} style={styles.itemRow}>
+                <View style={styles.itemIconContainer}>
+                  <Ionicons
+                    name={
+                      item.file_type === "photo"
+                        ? "image"
+                        : item.file_type === "video"
+                        ? "videocam"
+                        : "document"
+                    }
+                    size={24}
+                    color={colors.primary}
+                  />
+                </View>
+                <View style={styles.itemInfo}>
+                  <Text style={styles.itemName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.itemMeta}>
+                    {item.file_type.charAt(0).toUpperCase() + item.file_type.slice(1)}
+                    {item.file_size
+                      ? ` · ${(item.file_size / 1024).toFixed(1)} KB`
+                      : ""}
+                  </Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {folders.length === 0 && vaultItems.length === 0 && !isInsideFolder && (
           <EmptyState
             icon="lock-closed"
             title="Your Vault is Empty"
@@ -378,7 +431,7 @@ export default function VaultScreen() {
           />
         )}
 
-        {folders.length === 0 && isInsideFolder && (
+        {folders.length === 0 && vaultItems.length === 0 && isInsideFolder && (
           <EmptyState
             icon="folder-open-outline"
             title="Folder is Empty"
@@ -676,6 +729,40 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.textPrimary,
     textAlign: "center",
+  },
+  // Vault items
+  itemsSection: {
+    marginBottom: 24,
+  },
+  itemRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 8,
+  },
+  itemIconContainer: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.primaryMuted,
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 12,
+  },
+  itemInfo: {
+    flex: 1,
+  },
+  itemName: {
+    fontSize: 15,
+    fontWeight: "500",
+    color: colors.textPrimary,
+    marginBottom: 2,
+  },
+  itemMeta: {
+    fontSize: 13,
+    color: colors.textSecondary,
   },
   // Import overlay
   importOverlay: {
