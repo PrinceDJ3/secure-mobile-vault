@@ -1,12 +1,13 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
-import { createFolder, deleteFolder, getChildFolders, getRootFolders, type Folder } from "@/services";
+import { useVault } from "@/context/VaultContext";
+import { createFolder, createVaultItem, deleteFolder, generateId, getChildFolders, getRootFolders, importAndEncryptFile, type Folder } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import React, { useCallback, useEffect, useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 const colors = {
   background: "#000000",
@@ -59,12 +60,25 @@ const addOptions: AddOption[] = [
   },
 ];
 
+function getFileExtension(filename: string): string {
+  const parts = filename.split(".");
+  return parts.length > 1 ? parts.pop()! : "";
+}
+
+function getFileType(mimeType: string): "photo" | "video" | "file" {
+  if (mimeType.startsWith("image/")) return "photo";
+  if (mimeType.startsWith("video/")) return "video";
+  return "file";
+}
+
 export default function VaultScreen() {
+  const { encryptionKey } = useVault();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
   const [folderStack, setFolderStack] = useState<
@@ -98,6 +112,57 @@ export default function VaultScreen() {
     if (prev) {
       setFolderStack((stack) => stack.slice(0, -1));
       setCurrentFolderId(prev.id);
+    }
+  };
+
+  const importAssets = async (
+    assets: { uri: string; fileName?: string | null; mimeType?: string | null }[],
+    defaultType: "photo" | "video" | "file"
+  ) => {
+    if (!encryptionKey) {
+      Alert.alert("Error", "Encryption key not available. Please re-authenticate.");
+      return;
+    }
+
+    setIsImporting(true);
+    let successCount = 0;
+
+    try {
+      for (const asset of assets) {
+        const id = generateId();
+        const fileName = asset.fileName || `${defaultType}_${id}`;
+        const mimeType = asset.mimeType || "application/octet-stream";
+        const fileType = getFileType(mimeType);
+        const extension = getFileExtension(fileName);
+
+        const { filePath, fileSize } = await importAndEncryptFile(
+          asset.uri,
+          id,
+          encryptionKey
+        );
+
+        await createVaultItem({
+          name: fileName,
+          file_type: fileType,
+          mime_type: mimeType,
+          file_size: fileSize,
+          file_extension: extension,
+          encrypted_path: filePath,
+          folder_id: currentFolderId ?? undefined,
+        });
+
+        successCount++;
+      }
+
+      Alert.alert("Success", `${successCount} item(s) added to vault.`);
+    } catch (error) {
+      console.error("Error importing files:", error);
+      Alert.alert(
+        "Error",
+        `Failed to import some files. ${successCount} of ${assets.length} succeeded.`
+      );
+    } finally {
+      setIsImporting(false);
     }
   };
 
@@ -144,12 +209,7 @@ export default function VaultScreen() {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        // TODO: Connect to vault logic
-        console.log("Selected photos:", result.assets);
-        Alert.alert(
-          "Photos Selected",
-          `${result.assets.length} photo(s) selected. Vault upload coming soon!`
-        );
+        await importAssets(result.assets, "photo");
       }
     } catch (error) {
       console.error("Error picking photos:", error);
@@ -176,12 +236,7 @@ export default function VaultScreen() {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        // TODO: Connect to vault logic
-        console.log("Selected videos:", result.assets);
-        Alert.alert(
-          "Videos Selected",
-          `${result.assets.length} video(s) selected. Vault upload coming soon!`
-        );
+        await importAssets(result.assets, "video");
       }
     } catch (error) {
       console.error("Error picking videos:", error);
@@ -197,11 +252,13 @@ export default function VaultScreen() {
       });
 
       if (!result.canceled && result.assets.length > 0) {
-        // TODO: Connect to vault logic
-        console.log("Selected files:", result.assets);
-        Alert.alert(
-          "Files Selected",
-          `${result.assets.length} file(s) selected. Vault upload coming soon!`
+        await importAssets(
+          result.assets.map((a) => ({
+            uri: a.uri,
+            fileName: a.name,
+            mimeType: a.mimeType,
+          })),
+          "file"
         );
       }
     } catch (error) {
@@ -470,6 +527,16 @@ export default function VaultScreen() {
         </KeyboardAvoidingView>
       </Modal>
 
+      {/* Import loading overlay */}
+      {isImporting && (
+        <View style={styles.importOverlay}>
+          <View style={styles.importCard}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.importText}>Encrypting and importing...</Text>
+          </View>
+        </View>
+      )}
+
       <CustomTabBar />
     </View>
   );
@@ -609,6 +676,26 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.textPrimary,
     textAlign: "center",
+  },
+  // Import overlay
+  importOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.overlay,
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 100,
+  },
+  importCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 32,
+    alignItems: "center",
+    gap: 16,
+  },
+  importText: {
+    fontSize: 16,
+    color: colors.textPrimary,
+    fontWeight: "500",
   },
   createFolderBody: {
     padding: 24,
