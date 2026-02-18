@@ -128,14 +128,16 @@ export async function importAndEncryptFile(
 
 export async function exportDecryptedFile(
   encryptedPath: string,
+  id: string,
+  extension: string,
   key: Buffer,
-  outputFileName: string,
 ): Promise<string> {
   const decryptedData = await readEncryptedFile(encryptedPath, key);
 
   const tempDir = `${FS.cacheDirectory}temp/`;
   await ensureDirectoryExists(tempDir);
 
+  const outputFileName = extension ? `${id}.${extension}` : id;
   const outputPath = `${tempDir}${outputFileName}`;
 
   await FS.writeAsStringAsync(outputPath, decryptedData.toString("base64"), {

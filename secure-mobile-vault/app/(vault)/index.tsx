@@ -296,9 +296,7 @@ export default function VaultScreen() {
 
     setIsDecrypting(true);
     try {
-      const extension = item.file_extension ?? "";
-      const outputFileName = extension ? `${item.id}.${extension}` : item.id;
-      const tempUri = await exportDecryptedFile(item.encrypted_path, encryptionKey, outputFileName);
+      const tempUri = await exportDecryptedFile(item.encrypted_path, item.id, item.file_extension ?? "", encryptionKey);
 
       setViewerItem(item);
       setViewerUri(tempUri);
