@@ -10,6 +10,7 @@ import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
+import { WebView } from "react-native-webview";
 import { ActivityIndicator, Alert, Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
@@ -726,6 +727,58 @@ export default function VaultScreen() {
         </View>
       </Modal>
 
+      {/* Document Viewer Modal */}
+      <Modal
+        visible={viewerItem?.file_type === "file" && viewerUri !== null}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={closeViewer}
+      >
+        <View style={styles.viewerContainer}>
+          <View style={styles.viewerHeader}>
+            <TouchableOpacity onPress={closeViewer} style={styles.viewerCloseButton}>
+              <Ionicons name="close" size={28} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.viewerTitle} numberOfLines={1}>
+              {viewerItem?.name}
+            </Text>
+            <TouchableOpacity
+              onPress={async () => {
+                if (viewerUri) {
+                  const isAvailable = await Sharing.isAvailableAsync();
+                  if (isAvailable) {
+                    await Sharing.shareAsync(viewerUri, {
+                      mimeType: viewerItem?.mime_type ?? undefined,
+                      dialogTitle: viewerItem?.name,
+                    });
+                  }
+                }
+              }}
+              style={styles.viewerShareButton}
+            >
+              <Ionicons name="share-outline" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {viewerUri && (
+            <View style={styles.viewerDocumentContainer}>
+              <WebView
+                source={{ uri: viewerUri }}
+                style={styles.viewerDocument}
+                originWhitelist={["*"]}
+                startInLoadingState
+                renderLoading={() => (
+                  <View style={styles.viewerDocumentLoading}>
+                    <ActivityIndicator size="large" color={colors.primary} />
+                    <Text style={styles.importText}>Loading document...</Text>
+                  </View>
+                )}
+              />
+            </View>
+          )}
+        </View>
+      </Modal>
+
       <CustomTabBar />
     </View>
   );
@@ -1031,5 +1084,18 @@ const styles = StyleSheet.create({
   viewerVideo: {
     width: SCREEN_WIDTH,
     height: SCREEN_HEIGHT * 0.7,
+  },
+  viewerDocumentContainer: {
+    flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  viewerDocument: {
+    flex: 1,
+  },
+  viewerDocumentLoading: {
+    ...StyleSheet.absoluteFillObject,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.background,
   },
 });
