@@ -2,7 +2,7 @@ import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useVault } from "@/context/VaultContext";
-import { createFolder, createVaultItem, deleteFolder, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, type Folder, type VaultItem } from "@/services";
+import { cleanupTempFiles, createFolder, createVaultItem, deleteFolder, exportDecryptedFile, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, type Folder, type VaultItem } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
@@ -79,6 +79,9 @@ export default function VaultScreen() {
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
+  const [isDecrypting, setIsDecrypting] = useState(false);
+  const [viewerItem, setViewerItem] = useState<VaultItem | null>(null);
+  const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -285,6 +288,34 @@ export default function VaultScreen() {
     }
   };
 
+  const handleItemPress = async (item: VaultItem) => {
+    if (!encryptionKey) {
+      Alert.alert("Error", "Encryption key not available. Please re-authenticate.");
+      return;
+    }
+
+    setIsDecrypting(true);
+    try {
+      const extension = item.file_extension ?? "";
+      const outputFileName = extension ? `${item.id}.${extension}` : item.id;
+      const tempUri = await exportDecryptedFile(item.encrypted_path, encryptionKey, outputFileName);
+
+      setViewerItem(item);
+      setViewerUri(tempUri);
+    } catch (error) {
+      console.error("Error viewing item:", error);
+      Alert.alert("Error", "Failed to open this file. Please try again.");
+    } finally {
+      setIsDecrypting(false);
+    }
+  };
+
+  const closeViewer = async () => {
+    setViewerItem(null);
+    setViewerUri(null);
+    await cleanupTempFiles();
+  };
+
   const handleOptionPress = async (optionId: string) => {
     if (optionId === "folder") {
       setShowAddModal(false);
@@ -393,7 +424,12 @@ export default function VaultScreen() {
           <View style={styles.itemsSection}>
             <Text style={styles.sectionLabel}>Files</Text>
             {vaultItems.map((item) => (
-              <View key={item.id} style={styles.itemRow}>
+              <TouchableOpacity
+                key={item.id}
+                style={styles.itemRow}
+                onPress={() => handleItemPress(item)}
+                activeOpacity={0.6}
+              >
                 <View style={styles.itemIconContainer}>
                   <Ionicons
                     name={
@@ -418,7 +454,8 @@ export default function VaultScreen() {
                       : ""}
                   </Text>
                 </View>
-              </View>
+                <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
+              </TouchableOpacity>
             ))}
           </View>
         )}
@@ -586,6 +623,16 @@ export default function VaultScreen() {
           <View style={styles.importCard}>
             <ActivityIndicator size="large" color={colors.primary} />
             <Text style={styles.importText}>Encrypting and importing...</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Decrypting overlay */}
+      {isDecrypting && (
+        <View style={styles.importOverlay}>
+          <View style={styles.importCard}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.importText}>Decrypting file...</Text>
           </View>
         </View>
       )}
