@@ -41,14 +41,16 @@ export function encrypt(data: Buffer, key: Buffer): EncryptedData {
     padding: CryptoJS.pad.Pkcs7,
   });
 
-  const ciphertext = encrypted.ciphertext.toString(CryptoJS.enc.Base64);
+  // Use Buffer base64 consistently to avoid mismatch with CryptoJS base64 after pack/unpack
+  const ciphertext = wordArrayToBuffer(encrypted.ciphertext).toString('base64');
   const ivBase64 = iv.toString('base64');
 
   // Create HMAC for authentication (encrypt-then-MAC)
-  const hmac = CryptoJS.HmacSHA256(
+  const hmacWordArray = CryptoJS.HmacSHA256(
     ivBase64 + ciphertext,
     keyWordArray
-  ).toString(CryptoJS.enc.Base64);
+  );
+  const hmac = wordArrayToBuffer(hmacWordArray).toString('base64');
 
   return {
     ciphertext,
@@ -61,19 +63,18 @@ export function decrypt(encryptedData: EncryptedData, key: Buffer): Buffer {
   const { ciphertext, iv, hmac } = encryptedData;
 
   const keyWordArray = bufferToWordArray(key);
-
-  // Verify HMAC 
-  const computedHmac = CryptoJS.HmacSHA256(
+  const computedHmacWordArray = CryptoJS.HmacSHA256(
     iv + ciphertext,
     keyWordArray
-  ).toString(CryptoJS.enc.Base64);
+  );
+  const computedHmac = wordArrayToBuffer(computedHmacWordArray).toString('base64');
 
   if (computedHmac !== hmac) {
     throw new Error('HMAC verification failed - data may have been tampered with');
   }
-
-  const ivWordArray = CryptoJS.enc.Base64.parse(iv);
-  const ciphertextWordArray = CryptoJS.enc.Base64.parse(ciphertext);
+  
+  const ivWordArray = bufferToWordArray(Buffer.from(iv, 'base64'));
+  const ciphertextWordArray = bufferToWordArray(Buffer.from(ciphertext, 'base64'));
 
   const decrypted = CryptoJS.AES.decrypt(
     { ciphertext: ciphertextWordArray } as CryptoJS.lib.CipherParams,
