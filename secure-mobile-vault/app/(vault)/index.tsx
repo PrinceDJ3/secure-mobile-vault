@@ -8,6 +8,7 @@ import { Image } from "expo-image";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
+import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
@@ -684,8 +685,63 @@ export default function VaultScreen() {
         </View>
       </Modal>
 
+      {/* Video Viewer Modal */}
+      <Modal
+        visible={viewerItem?.file_type === "video" && viewerUri !== null}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={closeViewer}
+      >
+        <View style={styles.viewerContainer}>
+          <View style={styles.viewerHeader}>
+            <TouchableOpacity onPress={closeViewer} style={styles.viewerCloseButton}>
+              <Ionicons name="close" size={28} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.viewerTitle} numberOfLines={1}>
+              {viewerItem?.name}
+            </Text>
+            <TouchableOpacity
+              onPress={async () => {
+                if (viewerUri) {
+                  const isAvailable = await Sharing.isAvailableAsync();
+                  if (isAvailable) {
+                    await Sharing.shareAsync(viewerUri, {
+                      mimeType: viewerItem?.mime_type ?? undefined,
+                      dialogTitle: viewerItem?.name,
+                    });
+                  }
+                }
+              }}
+              style={styles.viewerShareButton}
+            >
+              <Ionicons name="share-outline" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {viewerUri && (
+            <View style={styles.viewerContentContainer}>
+              <VideoPlayer uri={viewerUri} />
+            </View>
+          )}
+        </View>
+      </Modal>
+
       <CustomTabBar />
     </View>
+  );
+}
+
+function VideoPlayer({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.play();
+  });
+
+  return (
+    <VideoView
+      player={player}
+      style={styles.viewerVideo}
+      allowsPictureInPicture
+    />
   );
 }
 
@@ -971,5 +1027,9 @@ const styles = StyleSheet.create({
   viewerImage: {
     width: SCREEN_WIDTH,
     height: SCREEN_HEIGHT * 0.8,
+  },
+  viewerVideo: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_HEIGHT * 0.7,
   },
 });

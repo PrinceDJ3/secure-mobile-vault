@@ -120,9 +120,9 @@ export function packEncryptedData(encryptedData: EncryptedData): Buffer {
 export function unpackEncryptedData(packed: Buffer): EncryptedData {
   const HMAC_LENGTH = 32;
 
-  const iv = packed.subarray(0, IV_LENGTH);
-  const hmac = packed.subarray(IV_LENGTH, IV_LENGTH + HMAC_LENGTH);
-  const ciphertext = packed.subarray(IV_LENGTH + HMAC_LENGTH);
+  const iv = packed.slice(0, IV_LENGTH);
+  const hmac = packed.slice(IV_LENGTH, IV_LENGTH + HMAC_LENGTH);
+  const ciphertext = packed.slice(IV_LENGTH + HMAC_LENGTH);
 
   return {
     iv: iv.toString('base64'),
