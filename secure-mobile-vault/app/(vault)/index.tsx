@@ -2,7 +2,7 @@ import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useVault } from "@/context/VaultContext";
-import { cleanupTempFiles, createFolder, createVaultItem, deleteFolder, exportDecryptedFile, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, type Folder, type VaultItem } from "@/services";
+import { cleanupTempFiles, createFolder, createVaultItem, deleteFolder, exportDecryptedFile, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, permanentlyDeleteVaultItem, type Folder, type VaultItem } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import * as DocumentPicker from "expo-document-picker";
@@ -371,6 +371,42 @@ export default function VaultScreen() {
     );
   };
 
+  const handleItemLongPress = (item: VaultItem) => {
+    Alert.alert(
+      item.name,
+      "What would you like to do?",
+      [
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => {
+            Alert.alert(
+              "Delete File",
+              `Are you sure you want to permanently delete "${item.name}"? This cannot be undone.`,
+              [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Delete",
+                  style: "destructive",
+                  onPress: async () => {
+                    try {
+                      await permanentlyDeleteVaultItem(item.id);
+                      await loadContent();
+                    } catch (error) {
+                      console.error("Error deleting item:", error);
+                      Alert.alert("Error", "Failed to delete item. Please try again.");
+                    }
+                  },
+                },
+              ]
+            );
+          },
+        },
+        { text: "Cancel", style: "cancel" },
+      ]
+    );
+  };
+
   const isInsideFolder = currentFolderId !== null;
 
   return (
@@ -432,6 +468,7 @@ export default function VaultScreen() {
                 key={item.id}
                 style={styles.itemRow}
                 onPress={() => handleItemPress(item)}
+                onLongPress={() => handleItemLongPress(item)}
                 activeOpacity={0.6}
               >
                 <View style={styles.itemIconContainer}>
