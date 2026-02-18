@@ -4,10 +4,14 @@ import { ScreenHeader } from "@/components/ScreenHeader";
 import { useVault } from "@/context/VaultContext";
 import { cleanupTempFiles, createFolder, createVaultItem, deleteFolder, exportDecryptedFile, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, type Folder, type VaultItem } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import * as DocumentPicker from "expo-document-picker";
 import * as ImagePicker from "expo-image-picker";
+import * as Sharing from "expo-sharing";
 import React, { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
+
+const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
 const colors = {
   background: "#000000",
@@ -635,6 +639,51 @@ export default function VaultScreen() {
         </View>
       )}
 
+      {/* Photo Viewer Modal */}
+      <Modal
+        visible={viewerItem?.file_type === "photo" && viewerUri !== null}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={closeViewer}
+      >
+        <View style={styles.viewerContainer}>
+          <View style={styles.viewerHeader}>
+            <TouchableOpacity onPress={closeViewer} style={styles.viewerCloseButton}>
+              <Ionicons name="close" size={28} color="#FFFFFF" />
+            </TouchableOpacity>
+            <Text style={styles.viewerTitle} numberOfLines={1}>
+              {viewerItem?.name}
+            </Text>
+            <TouchableOpacity
+              onPress={async () => {
+                if (viewerUri) {
+                  const isAvailable = await Sharing.isAvailableAsync();
+                  if (isAvailable) {
+                    await Sharing.shareAsync(viewerUri, {
+                      mimeType: viewerItem?.mime_type ?? undefined,
+                      dialogTitle: viewerItem?.name,
+                    });
+                  }
+                }
+              }}
+              style={styles.viewerShareButton}
+            >
+              <Ionicons name="share-outline" size={24} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+
+          {viewerUri && (
+            <View style={styles.viewerContentContainer}>
+              <Image
+                source={{ uri: viewerUri }}
+                style={styles.viewerImage}
+                contentFit="contain"
+              />
+            </View>
+          )}
+        </View>
+      </Modal>
+
       <CustomTabBar />
     </View>
   );
@@ -886,5 +935,41 @@ const styles = StyleSheet.create({
   },
   createButtonTextDisabled: {
     color: colors.textDisabled,
+  },
+  viewerContainer: {
+    flex: 1,
+    backgroundColor: "#000000",
+  },
+  viewerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingTop: Platform.OS === "ios" ? 60 : 40,
+    paddingHorizontal: 16,
+    paddingBottom: 12,
+    backgroundColor: "rgba(0,0,0,0.8)",
+    zIndex: 10,
+  },
+  viewerCloseButton: {
+    padding: 8,
+  },
+  viewerTitle: {
+    flex: 1,
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
+    textAlign: "center",
+    marginHorizontal: 8,
+  },
+  viewerShareButton: {
+    padding: 8,
+  },
+  viewerContentContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  viewerImage: {
+    width: SCREEN_WIDTH,
+    height: SCREEN_HEIGHT * 0.8,
   },
 });

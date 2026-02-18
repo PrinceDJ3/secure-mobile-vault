@@ -1,5 +1,5 @@
 import { Buffer } from "buffer";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import { decrypt, encrypt, packEncryptedData, unpackEncryptedData } from "./encryption";
 
 const FS = FileSystem as any;
