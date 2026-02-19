@@ -2,16 +2,31 @@ import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useVault } from "@/context/VaultContext";
-import { cleanupTempFiles, createFolder, createVaultItem, deleteFolder, exportDecryptedFile, generateId, getChildFolders, getRootFolders, getVaultItemsByFolder, importAndEncryptFile, permanentlyDeleteVaultItem, type Folder, type VaultItem } from "@/services";
+import {
+cleanupTempFiles,
+  createFolder,
+  createVaultItem,
+  deleteFolder,
+  exportDecryptedFile,
+  generateId,
+  getChildFolders,
+  getRootFolders,
+  getVaultItemsByFolder,
+  importAndEncryptFile,
+  permanentlyDeleteVaultItem,
+  renameVaultItem,
+  type Folder,
+  type VaultItem,
+} from "@/services";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import * as DocumentPicker from "expo-document-picker";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as Sharing from "expo-sharing";
 import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
+import {ActivityIndicator,Alert, Dimensions,KeyboardAvoidingView,Modal,Platform,Pressable,ScrollView,StyleSheet,TextInput,TouchableOpacity,View,Text} from "react-native";
 import { WebView } from "react-native-webview";
-import { ActivityIndicator, Alert, Dimensions, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
@@ -88,6 +103,9 @@ export default function VaultScreen() {
   const [isDecrypting, setIsDecrypting] = useState(false);
   const [viewerItem, setViewerItem] = useState<VaultItem | null>(null);
   const [viewerUri, setViewerUri] = useState<string | null>(null);
+  const [showRenameItemModal, setShowRenameItemModal] = useState(false);
+  const [renameItemValue, setRenameItemValue] = useState("");
+  const [renamingItem, setRenamingItem] = useState<VaultItem | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -98,7 +116,9 @@ export default function VaultScreen() {
   const loadFolders = useCallback(async () => {
     try {
       const result =
-        currentFolderId === null ? await getRootFolders() : await getChildFolders(currentFolderId);
+        currentFolderId === null
+          ? await getRootFolders()
+          : await getChildFolders(currentFolderId);
       setFolders(result);
     } catch (error) {
       console.error("Error loading folders:", error);
@@ -372,39 +392,61 @@ export default function VaultScreen() {
   };
 
   const handleItemLongPress = (item: VaultItem) => {
-    Alert.alert(
-      item.name,
-      "What would you like to do?",
-      [
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => {
-            Alert.alert(
-              "Delete File",
-              `Are you sure you want to permanently delete "${item.name}"? This cannot be undone.`,
-              [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: "Delete",
-                  style: "destructive",
-                  onPress: async () => {
-                    try {
-                      await permanentlyDeleteVaultItem(item.id);
-                      await loadContent();
-                    } catch (error) {
-                      console.error("Error deleting item:", error);
-                      Alert.alert("Error", "Failed to delete item. Please try again.");
-                    }
-                  },
-                },
-              ]
-            );
-          },
+    Alert.alert(item.name, "What would you like to do?", [
+      {
+        text: "Rename",
+        onPress: () => {
+          setRenamingItem(item);
+          setRenameItemValue(item.name);
+          setShowRenameItemModal(true);
         },
-        { text: "Cancel", style: "cancel" },
-      ]
-    );
+      },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Delete File",
+            `Are you sure you want to permanently delete "${item.name}"? This cannot be undone.`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Delete",
+                style: "destructive",
+                onPress: async () => {
+                  try {
+                    await permanentlyDeleteVaultItem(item.id);
+                    await loadContent();
+                  } catch (error) {
+                    console.error("Error deleting item:", error);
+                    Alert.alert(
+                      "Error",
+                      "Failed to delete item. Please try again.",
+                    );
+                  }
+                },
+              },
+            ],
+          );
+        },
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
+  const handleRenameItem = async () => {
+    if (!renamingItem || !renameItemValue.trim()) return;
+
+    try {
+      await renameVaultItem(renamingItem.id, renameItemValue.trim());
+      await loadContent();
+      setShowRenameItemModal(false);
+      setRenamingItem(null);
+      setRenameItemValue("");
+    } catch (error) {
+      console.error("Error renaming item:", error);
+      Alert.alert("Error", "Failed to rename item. Please try again.");
+    }
   };
 
   const isInsideFolder = currentFolderId !== null;
@@ -678,6 +720,69 @@ export default function VaultScreen() {
         </View>
       )}
 
+      {/* Rename Item Modal */}
+      <Modal
+        visible={showRenameItemModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRenameItemModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.renameOverlay}
+        >
+          <Pressable
+            style={styles.renameOverlay}
+            onPress={() => setShowRenameItemModal(false)}
+          >
+            <Pressable style={styles.renameModalContent} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Rename Item</Text>
+                <TouchableOpacity onPress={() => setShowRenameItemModal(false)}>
+                  <Ionicons name="close" size={24} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.createFolderBody}>
+                <TextInput
+                  style={styles.folderNameInput}
+                  value={renameItemValue}
+                  onChangeText={setRenameItemValue}
+                  placeholder="Enter new name"
+                  placeholderTextColor={colors.textDisabled}
+                  autoFocus
+                  selectTextOnFocus
+                />
+                <View style={styles.createFolderActions}>
+                  <TouchableOpacity
+                    style={styles.cancelButton}
+                    onPress={() => setShowRenameItemModal(false)}
+                  >
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.createButton,
+                      !renameItemValue.trim() && styles.createButtonDisabled,
+                    ]}
+                    onPress={handleRenameItem}
+                    disabled={!renameItemValue.trim()}
+                  >
+                    <Text
+                      style={[
+                        styles.createButtonText,
+                        !renameItemValue.trim() && styles.createButtonTextDisabled,
+                      ]}
+                    >
+                      Save
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
       {/* Photo Viewer Modal */}
       <Modal
         visible={viewerItem?.file_type === "photo" && viewerUri !== null}
@@ -874,6 +979,17 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     paddingBottom: 40,
+  },
+  renameOverlay: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  renameModalContent: {
+    backgroundColor: colors.surface,
+    borderRadius: 20,
+    width: SCREEN_WIDTH - 48,
   },
   modalHeader: {
     flexDirection: "row",
