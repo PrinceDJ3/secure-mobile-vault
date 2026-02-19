@@ -15,6 +15,7 @@ cleanupTempFiles,
   importAndEncryptFile,
   permanentlyDeleteVaultItem,
   renameVaultItem,
+  updateFolder,
   type Folder,
   type VaultItem,
 } from "@/services";
@@ -106,6 +107,9 @@ export default function VaultScreen() {
   const [showRenameItemModal, setShowRenameItemModal] = useState(false);
   const [renameItemValue, setRenameItemValue] = useState("");
   const [renamingItem, setRenamingItem] = useState<VaultItem | null>(null);
+  const [showRenameFolderModal, setShowRenameFolderModal] = useState(false);
+  const [renameFolderValue, setRenameFolderValue] = useState("");
+  const [renamingFolder, setRenamingFolder] = useState<Folder | null>(null);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
@@ -369,26 +373,58 @@ export default function VaultScreen() {
   };
 
   const handleFolderLongPress = (folder: Folder) => {
-    Alert.alert(
-      "Delete Folder",
-      `Are you sure you want to delete "${folder.name}"? Items inside will be moved to the parent folder.`,
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: async () => {
-            try {
-              await deleteFolder(folder.id);
-              await loadContent();
-            } catch (error) {
-              console.error("Error deleting folder:", error);
-              Alert.alert("Error", "Failed to delete folder. Please try again.");
-            }
-          },
+    Alert.alert(folder.name, "What would you like to do?", [
+      {
+        text: "Rename",
+        onPress: () => {
+          setRenamingFolder(folder);
+          setRenameFolderValue(folder.name);
+          setShowRenameFolderModal(true);
         },
-      ]
-    );
+      },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => {
+          Alert.alert(
+            "Delete Folder",
+            `Are you sure you want to delete "${folder.name}"? Items inside will be moved to the parent folder.`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "Delete",
+                style: "destructive",
+                onPress: async () => {
+                  try {
+                    await deleteFolder(folder.id);
+                    await loadContent();
+                  } catch (error) {
+                    console.error("Error deleting folder:", error);
+                    Alert.alert("Error", "Failed to delete folder. Please try again.");
+                  }
+                },
+              },
+            ],
+          );
+        },
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
+  const handleRenameFolder = async () => {
+    if (!renamingFolder || !renameFolderValue.trim()) return;
+
+    try {
+      await updateFolder(renamingFolder.id, { name: renameFolderValue.trim() });
+      await loadContent();
+      setShowRenameFolderModal(false);
+      setRenamingFolder(null);
+      setRenameFolderValue("");
+    } catch (error) {
+      console.error("Error renaming folder:", error);
+      Alert.alert("Error", "Failed to rename folder. Please try again.");
+    }
   };
 
   const handleItemLongPress = (item: VaultItem) => {
@@ -532,9 +568,7 @@ export default function VaultScreen() {
                   </Text>
                   <Text style={styles.itemMeta}>
                     {item.file_type.charAt(0).toUpperCase() + item.file_type.slice(1)}
-                    {item.file_size
-                      ? ` · ${(item.file_size / 1024).toFixed(1)} KB`
-                      : ""}
+                    {item.file_size ? ` · ${(item.file_size / (1024 * 1024)).toFixed(1)} MB`: ""}
                   </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
@@ -771,6 +805,69 @@ export default function VaultScreen() {
                       style={[
                         styles.createButtonText,
                         !renameItemValue.trim() && styles.createButtonTextDisabled,
+                      ]}
+                    >
+                      Save
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Rename Folder Modal */}
+      <Modal
+        visible={showRenameFolderModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowRenameFolderModal(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          style={styles.renameOverlay}
+        >
+          <Pressable
+            style={styles.renameOverlay}
+            onPress={() => setShowRenameFolderModal(false)}
+          >
+            <Pressable style={styles.renameModalContent} onPress={(e) => e.stopPropagation()}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Rename Folder</Text>
+                <TouchableOpacity onPress={() => setShowRenameFolderModal(false)}>
+                  <Ionicons name="close" size={24} color={colors.textSecondary} />
+                </TouchableOpacity>
+              </View>
+              <View style={styles.createFolderBody}>
+                <TextInput
+                  style={styles.folderNameInput}
+                  value={renameFolderValue}
+                  onChangeText={setRenameFolderValue}
+                  placeholder="Enter new name"
+                  placeholderTextColor={colors.textDisabled}
+                  autoFocus
+                  selectTextOnFocus
+                />
+                <View style={styles.createFolderActions}>
+                  <TouchableOpacity
+                    style={styles.cancelButton}
+                    onPress={() => setShowRenameFolderModal(false)}
+                  >
+                    <Text style={styles.cancelButtonText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.createButton,
+                      !renameFolderValue.trim() && styles.createButtonDisabled,
+                    ]}
+                    onPress={handleRenameFolder}
+                    disabled={!renameFolderValue.trim()}
+                  >
+                    <Text
+                      style={[
+                        styles.createButtonText,
+                        !renameFolderValue.trim() && styles.createButtonTextDisabled,
                       ]}
                     >
                       Save
