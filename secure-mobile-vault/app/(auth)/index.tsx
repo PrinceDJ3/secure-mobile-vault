@@ -1,6 +1,7 @@
 import { AppCard } from "@/components/AppCard";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useVault } from "@/context/VaultContext";
+import { recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
 import { initialiseVaultStorage } from "@/services";
 import { Buffer } from "buffer";
 import * as ExpoCrypto from "expo-crypto";
@@ -68,6 +69,8 @@ export default function AuthScreen() {
 
   const handleBiometricAuth = async () => {
     try {
+      await recordUnlockStart();
+
       const result = await LocalAuthentication.authenticateAsync({
         promptMessage: 'Authenticate to continue',
         fallbackLabel: 'Use passcode',
@@ -75,6 +78,8 @@ export default function AuthScreen() {
         cancelLabel: 'Cancel',
       });
       if (result.success) {
+        await recordUnlockSuccess();
+
         const key = await loadOrCreateEncryptionKey();
         setEncryptionKey(key);
         await initialiseVaultStorage();

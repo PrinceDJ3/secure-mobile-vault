@@ -1,5 +1,6 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { VaultProvider } from "@/context/VaultContext";
+import { recordSessionEnd } from "@/ml/sessionLogger";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -63,6 +64,7 @@ export default function RootLayout() {
         nextAppState.match(/inactive|background/)
       ) {
         try {
+          await recordSessionEnd();
           await SecureStore.deleteItemAsync(AUTH_KEY);
           setIsAuthenticated(false);
         } catch (error) {
