@@ -63,3 +63,26 @@ def generate_anomalies(n):
 
     return np.vstack(scenarios)
 
+FEATURE_NAMES = ["hour_sin", "hour_cos", "day_of_week", "time_since_last_access", "unlock_duration", "session_duration"]
+
+X_normal = generate_normal(N_NORMAL)
+X_anomaly = generate_anomalies(N_ANOMALY)
+
+x_all = np.vstack([X_normal, X_anomaly])
+y_true = np.array([1] * N_NORMAL + [-1] * N_ANOMALY)
+
+df = pd.DataFrame(x_all, columns=FEATURE_NAMES)
+print(df.describe().round(3))
+
+#Train the model
+model = IsolationForest(
+    n_estimators=200,
+    contamination = CONTAMINATION,
+    max_samples = 'auto',
+    random_state = 42,
+    n_jobs = -1
+)
+model.fit(X_normal) #Train on normal data
+
+y_pred = model.predict(x_all)
+scores = model.decision_function(x_all)
