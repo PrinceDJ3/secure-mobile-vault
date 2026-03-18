@@ -1,0 +1,65 @@
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import IsolationForest
+from sklearn.metrics import roc_auc_score,classification_report
+import json 
+
+np.random.seed(42)
+
+N_NORMAL   = 1000
+N_ANOMALY  = 50        # ~5% contamination 
+CONTAMINATION = 0.05
+
+def generate_normal(n):
+
+    day_of_week = np.random.randint(0,7,n).astype(float) # daytime bias
+    hour = np.random.normal(13.5,3.0,n).clip(6,23)
+    time_since_last_access = np.random.exponential(scale=8.0, size=n)
+    unlock_dur  = np.random.normal(1.8, 0.5, n).clip(0.5, 5)    # seconds
+    session_dur = np.random.normal(45, 15, n).clip(5, 180)      # seconds
+
+    hour_sin = np.sin(2 * np.pi * hour / 24)
+    hour_cos = np.cos(2 * np.pi * hour / 24)
+    return np.column_stack([hour_sin, hour_cos, day_of_week, time_since_last_access, unlock_dur, session_dur])
+
+def generate_anomalies(n):
+    scenarios = []
+
+    # Scenario A: Late night access, very short session
+    n_a = n // 3
+    hour_a      = np.random.normal(3.0, 1.0, n_a).clip(0, 5)
+    dow_a       = np.random.randint(0, 7, n_a).astype(float)
+    time_a      = np.random.exponential(0.5, n_a)
+    unlock_a    = np.random.normal(0.3, 0.1, n_a).clip(0.1, 0.8)
+    session_a   = np.random.normal(8, 3, n_a).clip(2, 15)
+
+    # Scenario B: Rapid repeated access, very short sessions
+    n_b = n // 3
+    hour_b      = np.random.normal(14.0, 2.0, n_b).clip(9, 18)
+    dow_b       = np.random.randint(0, 7, n_b).astype(float)
+    time_b      = np.random.exponential(0.2, n_b)              # rapid re-access
+    unlock_b    = np.random.normal(1.5, 0.3, n_b).clip(0.5, 3)
+    session_b   = np.random.normal(5, 1, n_b).clip(2, 10)     # very short
+
+    # Scenario C: Unusual early hours, hesitant unlock, unusually long session
+    n_c = n - n_a - n_b
+    hour_c      = np.random.normal(4.5, 1.0, n_c).clip(0, 6)
+    dow_c       = np.random.randint(0, 7, n_c).astype(float)
+    time_c      = np.random.normal(200, 30, n_c).clip(100, 300)
+    unlock_c    = np.random.normal(4.5, 0.5, n_c).clip(3, 6)  # hesitant
+    session_c   = np.random.normal(120, 20, n_c).clip(80, 200)
+
+    for hour, dow, time_s, unlock, session in [
+        (hour_a, dow_a, time_a, unlock_a, session_a),
+        (hour_b, dow_b, time_b, unlock_b, session_b),
+        (hour_c, dow_c, time_c, unlock_c, session_c),
+    ]:
+        hour_sin = np.sin(2 * np.pi * hour / 24)
+        hour_cos = np.cos(2 * np.pi * hour / 24)
+        scenarios.append(np.column_stack([
+            hour_sin, hour_cos, dow, time_s,
+            unlock, session
+        ]))
+
+    return np.vstack(scenarios)
+
