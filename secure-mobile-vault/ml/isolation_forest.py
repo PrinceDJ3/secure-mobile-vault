@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import IsolationForest
-from sklearn.metrics import roc_auc_score,classification_report
+from sklearn.metrics import roc_auc_score,classification_report,confusion_matrix
 import json 
 
 np.random.seed(42)
@@ -86,3 +86,33 @@ model.fit(X_normal) #Train on normal data
 
 y_pred = model.predict(x_all)
 scores = model.decision_function(x_all)
+
+print("\n── Model Evaluation ──────────────────────────────────────────")
+print(classification_report(y_true, y_pred, target_names=['Anomaly', 'Normal']))
+print("Confusion Matrix:")
+print(confusion_matrix(y_true, y_pred))
+
+# ROC-AUC (convert IF labels: -1→0, 1→1)
+y_true_bin = (y_true == 1).astype(int)
+y_score    = scores  # higher score = more normal
+roc_auc    = roc_auc_score(y_true_bin, y_score)
+print(f"\nROC-AUC Score: {roc_auc:.4f}")
+
+threshold  = float(model.offset_)
+means      = X_normal.mean(axis=0).tolist()
+stds       = X_normal.std(axis=0).tolist()
+
+export = {
+    "threshold": round(threshold, 6),
+    "feature_names": FEATURE_NAMES,
+    "means": [round(v, 6) for v in means],
+    "stds":  [round(v, 6) for v in stds],
+    "contamination": CONTAMINATION,
+    "n_estimators": 200,
+    "training_samples": N_NORMAL,
+    "roc_auc": round(roc_auc, 4)
+}
+
+with open("ml/model_thresholds.json", "w") as f:
+    json.dump(export, f, indent=2)
+print(json.dumps(export, indent=2))
