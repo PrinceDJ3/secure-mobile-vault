@@ -104,3 +104,26 @@ export function scoreSession(
     },
   };
 }
+
+export function explainScore(
+  featureVector: number[] | null | undefined,
+): string | null {
+  const result = scoreSession(featureVector);
+  if (!result) return null;
+
+  const normalised = normalise(featureVector!);
+
+  const lines = MODEL.feature_names.map((name, i) => {
+    const raw = featureVector![i];
+    const scaled = normalised[i];
+    const direction = scaled >= 0 ? "↑ above normal" : "↓ below normal";
+    const label = name.padEnd(24);
+    return `${label}: ${raw.toFixed(1).padStart(7)} (scaled: ${scaled.toFixed(2).padStart(6)}) ${direction}`;
+  });
+
+  lines.push(
+    `Score: ${result.score.toFixed(2)} | Risk: ${result.risk} | Anomaly: ${result.anomaly}`,
+  );
+
+  return lines.join("\n");
+}
