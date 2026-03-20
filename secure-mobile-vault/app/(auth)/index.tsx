@@ -1,7 +1,8 @@
 import { AppCard } from "@/components/AppCard";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useVault } from "@/context/VaultContext";
-import { recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
+import { scoreSession } from "@/ml/anomalyScorer";
+import { getLastFeatureVector, recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
 import { initialiseVaultStorage } from "@/services";
 import { Buffer } from "buffer";
 import * as ExpoCrypto from "expo-crypto";
@@ -79,6 +80,13 @@ export default function AuthScreen() {
       });
       if (result.success) {
         await recordUnlockSuccess();
+
+        getLastFeatureVector().then((vector) => {
+          const assessment = scoreSession(vector);
+          if (assessment) {
+            console.log(`[ML] Risk: ${assessment.risk} | Score: ${assessment.score.toFixed(4)}`);
+          }
+        });
 
         const key = await loadOrCreateEncryptionKey();
         setEncryptionKey(key);
