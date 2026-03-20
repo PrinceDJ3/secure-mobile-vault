@@ -9,33 +9,21 @@ import { AppState, AppStateStatus } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
 
-function useProtectedRoute() {
+function useProtectedRoute(isAuthenticated: boolean | null) {
   const segments = useSegments();
   const router = useRouter();
 
   useEffect(() => {
-    const checkAndRedirect = async () => {
-      try {
-        const value = await SecureStore.getItemAsync(AUTH_KEY);
-        const isAuthenticated = value === "true";
-        const inAuthGroup = segments[0] === "(auth)";
+    if (isAuthenticated === null) return;
 
-        if (!isAuthenticated && !inAuthGroup) {
-          router.replace("/(auth)");
-        } else if (isAuthenticated && inAuthGroup) {
-          router.replace("/(home)");
-        }
-      } catch (error) {
-        console.error("Error checking auth status in protected route:", error);
-        if (segments[0] !== "(auth)") {
-          router.replace("/(auth)");
-        }
-      }
-    };
+    const inAuthGroup = segments[0] === "(auth)";
 
-    checkAndRedirect();
-  }, [segments, router]);
-
+    if (!isAuthenticated && !inAuthGroup) {
+      router.replace("/(auth)");
+    } else if (isAuthenticated && inAuthGroup) {
+      router.replace("/(home)");
+    }
+  }, [isAuthenticated, segments, router]);
 }
 
 export default function RootLayout() {
@@ -86,7 +74,7 @@ export default function RootLayout() {
     };
   }, [checkAuthStatus]);
 
-  useProtectedRoute();
+  useProtectedRoute(isAuthenticated);
 
   if (isAuthenticated === null) {
     return <LoadingScreen />;
