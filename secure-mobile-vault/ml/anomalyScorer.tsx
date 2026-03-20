@@ -61,3 +61,46 @@ export function buildFeatureVector(sessionData: SessionData): number[] {
     sessionData.session_duration,
   ];
 }
+
+function normalise(features: number[]): number[] {
+  return features.map(
+    (value, i) => (value - MODEL.means[i]) / MODEL.stds[i],
+  );
+}
+
+function computeDistance(normalised: number[]): number {
+  return Math.sqrt(normalised.reduce((sum, v) => sum + v * v, 0));
+}
+
+function classifyRisk(score: number): Risk {
+  if (score >= MODEL.threshold) return "LOW";
+  if (score >= MODEL.threshold_high) return "MEDIUM";
+  return "HIGH";
+}
+
+export function scoreSession(
+  featureVector: number[] | null | undefined,
+): SessionScore | null {
+  if (!featureVector || !Array.isArray(featureVector) || featureVector.length !== 6) {
+    return null;
+  }
+
+  const normalised = normalise(featureVector);
+  const distance = computeDistance(normalised);
+  const score = -(distance / 6);
+
+  return {
+    score,
+    distance,
+    risk: classifyRisk(score),
+    anomaly: score < MODEL.threshold,
+    features: {
+      hour_sin: featureVector[0],
+      hour_cos: featureVector[1],
+      day_of_week: featureVector[2],
+      time_since_last_access: featureVector[3],
+      unlock_duration: featureVector[4],
+      session_duration: featureVector[5],
+    },
+  };
+}
