@@ -7,16 +7,26 @@ import json
 np.random.seed(42)
 
 N_NORMAL   = 1000
-N_ANOMALY  = 50        # ~5% contamination 
+N_ANOMALY  = 200        # ~5% contamination 
 CONTAMINATION = 0.05
 
 def generate_normal(n):
 
-    day_of_week = np.random.randint(0,7,n).astype(float) # daytime bias
-    hour = np.random.normal(13.5,3.0,n).clip(6,23)
-    time_since_last_access = np.random.exponential(scale=8.0, size=n)
-    unlock_dur  = np.random.normal(1.8, 0.5, n).clip(0.5, 5)    # seconds
-    session_dur = np.random.normal(45, 15, n).clip(5, 180)      # seconds
+    day_of_week = np.random.randint(0,7,n).astype(float) 
+    cluster = np.random.choice([0, 1, 2], size=n, p=[0.3, 0.4, 0.3])
+    hour = np.where(cluster == 0, np.random.normal(9.0, 1.0, n),
+           np.where(cluster == 1, np.random.normal(13.5, 1.5, n),
+                                   np.random.normal(20.0, 1.5, n)))
+    hour = hour.clip(6, 23)
+
+    cluster_t = np.random.choice([0, 1], size=n, p=[0.4, 0.6])
+    time_since_last_access = np.where(
+        cluster_t == 0,
+        np.random.exponential(1.5, n),              # same-session re-access
+        np.random.normal(20, 6, n).clip(4, 72)      # next-day access
+    )
+    unlock_dur  = np.random.normal(3.0, 1.5, n).clip(0.5, 12)   # seconds
+    session_dur = np.random.normal(120, 80, n).clip(5, 600)      # seconds
 
     hour_sin = np.sin(2 * np.pi * hour / 24)
     hour_cos = np.cos(2 * np.pi * hour / 24)
@@ -46,8 +56,8 @@ def generate_anomalies(n):
     hour_c      = np.random.normal(4.5, 1.0, n_c).clip(0, 6)
     dow_c       = np.random.randint(0, 7, n_c).astype(float)
     time_c      = np.random.normal(200, 30, n_c).clip(100, 300)
-    unlock_c    = np.random.normal(4.5, 0.5, n_c).clip(3, 6)  # hesitant
-    session_c   = np.random.normal(120, 20, n_c).clip(80, 200)
+    unlock_c    = np.random.normal(15, 3, n_c).clip(10, 25)       # hesitant / probing
+    session_c   = np.random.normal(900, 100, n_c).clip(600, 1500) # left open / exfiltration
 
     for hour, dow, time_s, unlock, session in [
         (hour_a, dow_a, time_a, unlock_a, session_a),
@@ -103,16 +113,19 @@ means      = X_normal.mean(axis=0).tolist()
 stds       = X_normal.std(axis=0).tolist()
 
 export = {
-    "threshold": round(threshold, 6),
-    "feature_names": FEATURE_NAMES,
-    "means": [round(v, 6) for v in means],
-    "stds":  [round(v, 6) for v in stds],
-    "contamination": CONTAMINATION,
-    "n_estimators": 200,
+    "threshold":        round(threshold, 6),
+    "threshold_medium": round(threshold * 1.3, 6),
+    "threshold_high":   round(threshold * 1.8, 6),
+    "feature_names":    FEATURE_NAMES,
+    "means":  [round(v, 6) for v in means],
+    "stds":   [round(v, 6) for v in stds],
+    "mins":   [round(v, 6) for v in X_normal.min(axis=0).tolist()],
+    "maxs":   [round(v, 6) for v in X_normal.max(axis=0).tolist()],
+    "contamination":    CONTAMINATION,
+    "n_estimators":     200,
     "training_samples": N_NORMAL,
-    "roc_auc": round(roc_auc, 4)
+    "roc_auc":          round(roc_auc, 4)
 }
 
 with open("ml/model_thresholds.json", "w") as f:
     json.dump(export, f, indent=2)
-print(json.dumps(export, indent=2))
