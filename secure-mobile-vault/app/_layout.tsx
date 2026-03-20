@@ -1,10 +1,11 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { AuthProvider } from "@/context/AuthContext";
 import { VaultProvider } from "@/context/VaultContext";
 import { recordSessionEnd } from "@/ml/sessionLogger";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState, AppStateStatus } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
@@ -74,6 +75,17 @@ export default function RootLayout() {
     };
   }, [checkAuthStatus]);
 
+  const onSignIn = useCallback(() => {
+    setIsAuthenticated(true);
+  }, []);
+
+  const onSignOut = useCallback(async () => {
+    await SecureStore.deleteItemAsync(AUTH_KEY);
+    setIsAuthenticated(false);
+  }, []);
+
+  const authContextValue = useMemo(() => ({ onSignIn, onSignOut }), [onSignIn, onSignOut]);
+
   useProtectedRoute(isAuthenticated);
 
   if (isAuthenticated === null) {
@@ -81,16 +93,18 @@ export default function RootLayout() {
   }
 
   return (
-  <VaultProvider>
-    <ThemeProvider value={DarkTheme}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)"/>
-        <Stack.Screen name="(home)"/>
-        <Stack.Screen name="(vault)"/>
-        <Stack.Screen name="(settings)"/>
-      </Stack>
-    </ThemeProvider>
-  </VaultProvider>
+  <AuthProvider value={authContextValue}>
+    <VaultProvider>
+      <ThemeProvider value={DarkTheme}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(auth)"/>
+          <Stack.Screen name="(home)"/>
+          <Stack.Screen name="(vault)"/>
+          <Stack.Screen name="(settings)"/>
+        </Stack>
+      </ThemeProvider>
+    </VaultProvider>
+  </AuthProvider>
   );
   
 }

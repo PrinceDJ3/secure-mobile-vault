@@ -1,5 +1,6 @@
 import { AppCard } from "@/components/AppCard";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import { useAuth } from "@/context/AuthContext";
 import { useVault } from "@/context/VaultContext";
 import { scoreSession } from "@/ml/anomalyScorer";
 import { getLastFeatureVector, recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
@@ -7,7 +8,6 @@ import { initialiseVaultStorage } from "@/services";
 import { Buffer } from "buffer";
 import * as ExpoCrypto from "expo-crypto";
 import * as LocalAuthentication from "expo-local-authentication";
-import { useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -18,7 +18,7 @@ const ENCRYPTION_KEY_STORE = "VAULT_ENCRYPTION_KEY";
 export default function AuthScreen() {
   const [biometricType, setBiometricType] = useState('')
   const [isChecking, setIsChecking] = useState(true)
-  const router = useRouter();
+  const { onSignIn } = useAuth();
   const { setEncryptionKey } = useVault();
 
   useEffect(() => {
@@ -93,7 +93,7 @@ export default function AuthScreen() {
         await initialiseVaultStorage();
 
         await SecureStore.setItemAsync(AUTH_KEY, 'true');
-        router.replace('/(home)');
+        onSignIn();
       } else {
         Alert.alert('Error', 'Authentication failed. Please try again.');
       }

@@ -1,24 +1,18 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { useAuth } from "@/context/AuthContext";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import * as SecureStore from "expo-secure-store";
 import React from "react";
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
-const AUTH_KEY = "USER_AUTHENTICATED";
-
 export default function SettingsScreen() {
-  const router = useRouter();
+  const { onSignOut } = useAuth();
 
   const handleSignOut = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?',
       [
         { text: 'Cancel', style: 'cancel' },
-        { text: 'Sign Out', style: 'destructive', onPress: async () => {
-          await SecureStore.deleteItemAsync(AUTH_KEY);
-          router.replace('/(auth)');
-        } },
+        { text: 'Sign Out', style: 'destructive', onPress: onSignOut },
       ]);
   };
 
