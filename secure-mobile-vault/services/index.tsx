@@ -62,3 +62,10 @@ export {
   type CreateFolderInput,
   type CreateVaultItemInput,
 } from "./vaultRepository";
+
+// Settings
+export {
+  getAutoLockTimeout,
+  setAutoLockTimeout,
+  TIMEOUT_OPTIONS,
+} from "./settingsRepo";
