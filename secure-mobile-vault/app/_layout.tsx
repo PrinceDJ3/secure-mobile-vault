@@ -49,7 +49,7 @@ export default function RootLayout() {
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
       if (
-        appState.current.match(/active|foreground/) &&
+        appState.current === "active" &&
         nextAppState.match(/inactive|background/)
       ) {
         try {
@@ -60,7 +60,7 @@ export default function RootLayout() {
           console.error("Error clearing auth on background:", error);
         }
       } else if (
-        appState.current.match(/inactive|background/) &&
+        appState.current !== "active" &&
         nextAppState === "active"
       ) {
         checkAuthStatus();
