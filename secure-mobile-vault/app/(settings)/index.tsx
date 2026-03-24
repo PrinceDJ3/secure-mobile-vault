@@ -1,12 +1,36 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
+import { useInactivity } from "@/context/InactivityContext";
+import { getAutoLockTimeout, setAutoLockTimeout, TIMEOUT_OPTIONS } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import React, { useEffect, useState } from "react";
+import { Alert, LayoutAnimation, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, UIManager, View } from "react-native";
+
+
 
 export default function SettingsScreen() {
   const { onSignOut } = useAuth();
+  const { reloadTimeout } = useInactivity();
+  const [selectedTimeout, setSelectedTimeout] = useState<number>(0);
+  const [expanded, setExpanded] = useState(false);
+
+  useEffect(() => {
+    getAutoLockTimeout().then(setSelectedTimeout);
+  }, []);
+
+  const toggleExpanded = () => {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded((prev) => !prev);
+  };
+
+  const handleTimeoutChange = async (ms: number) => {
+    setSelectedTimeout(ms);
+    await setAutoLockTimeout(ms);
+    await reloadTimeout();
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded(false);
+  };
 
   const handleSignOut = async () => {
     Alert.alert('Sign Out', 'Are you sure you want to sign out?',
@@ -23,6 +47,55 @@ export default function SettingsScreen() {
           title="Settings" 
           subtitle="Manage your account and preferences" 
         />
+
+        <TouchableOpacity
+          style={styles.autoLockRow}
+          onPress={toggleExpanded}
+          activeOpacity={0.7}
+        >
+          <View style={styles.autoLockLeft}>
+            <Ionicons name="lock-closed-outline" size={20} color="#FFFFFF" />
+            <View>
+              <Text style={styles.autoLockTitle}>Auto-Lock</Text>
+              <Text style={styles.autoLockValue}>
+                {TIMEOUT_OPTIONS.find((o) => o.value === selectedTimeout)?.label ?? "Off"}
+              </Text>
+            </View>
+          </View>
+          <Ionicons
+            name={expanded ? "chevron-up" : "chevron-down"}
+            size={20}
+            color="#8E8E93"
+          />
+        </TouchableOpacity>
+
+        {expanded && (
+          <View style={styles.optionsContainer}>
+            {TIMEOUT_OPTIONS.map((option) => (
+              <TouchableOpacity
+                key={option.value}
+                style={[
+                  styles.optionButton,
+                  selectedTimeout === option.value && styles.optionButtonSelected,
+                ]}
+                onPress={() => handleTimeoutChange(option.value)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  style={[
+                    styles.optionText,
+                    selectedTimeout === option.value && styles.optionTextSelected,
+                  ]}
+                >
+                  {option.label}
+                </Text>
+                {selectedTimeout === option.value && (
+                  <Ionicons name="checkmark-circle" size={20} color="#0A84FF" />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        )}
 
         <TouchableOpacity
           style={styles.signOutButton}
@@ -51,13 +124,66 @@ const styles = StyleSheet.create({
     paddingTop: 60,
     paddingBottom: 40,
   },
+  autoLockRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    backgroundColor: "#1C1C1E",
+    borderRadius: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    marginTop: 24,
+  },
+  autoLockLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  autoLockTitle: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  autoLockValue: {
+    fontSize: 13,
+    color: "#8E8E93",
+    marginTop: 2,
+  },
+  optionsContainer: {
+    backgroundColor: "#1C1C1E",
+    borderRadius: 12,
+    borderTopLeftRadius: 0,
+    borderTopRightRadius: 0,
+    marginTop: -1,
+    overflow: "hidden",
+  },
+  optionButton: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#2C2C2E",
+  },
+  optionButtonSelected: {
+    backgroundColor: "#0A84FF15",
+  },
+  optionText: {
+    fontSize: 16,
+    color: "#FFFFFF",
+  },
+  optionTextSelected: {
+    color: "#0A84FF",
+    fontWeight: "600",
+  },
   signOutButton: {
     backgroundColor: '#FF453A',
     paddingVertical: 16,
     paddingHorizontal: 32,
     borderRadius: 12,
     alignItems: 'center',
-    marginTop: 20,
+    marginTop: 32,
     flexDirection: 'row',
     justifyContent: 'center',
     gap: 8,
