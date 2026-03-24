@@ -1,12 +1,13 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { AuthProvider } from "@/context/AuthContext";
+import { InactivityProvider, useInactivity } from "@/context/InactivityContext";
 import { VaultProvider } from "@/context/VaultContext";
 import { recordSessionEnd } from "@/ml/sessionLogger";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
 import { Stack, useRouter, useSegments } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, AppStateStatus } from "react-native";
+import { AppState, AppStateStatus, View } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
 
@@ -84,6 +85,10 @@ export default function RootLayout() {
     setIsAuthenticated(false);
   }, []);
 
+  const handleInactivityTimeout = useCallback(async () => {
+    await onSignOut();
+  }, [onSignOut]);
+
   const authContextValue = useMemo(() => ({ onSignIn, onSignOut }), [onSignIn, onSignOut]);
 
   useProtectedRoute(isAuthenticated);
@@ -93,8 +98,27 @@ export default function RootLayout() {
   }
 
   return (
-  <AuthProvider value={authContextValue}>
-    <VaultProvider>
+    <AuthProvider value={authContextValue}>
+      <VaultProvider>
+        <InactivityProvider onTimeout={handleInactivityTimeout}>
+          <AppContent />
+        </InactivityProvider>
+      </VaultProvider>
+    </AuthProvider>
+  );
+}
+
+function AppContent() {
+  const { onUserActivity } = useInactivity();
+
+  return (
+    <View
+      style={{ flex: 1 }}
+      onStartShouldSetResponderCapture={() => {
+        onUserActivity();
+        return false;
+      }}
+    >
       <ThemeProvider value={DarkTheme}>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(auth)"/>
@@ -103,8 +127,6 @@ export default function RootLayout() {
           <Stack.Screen name="(settings)"/>
         </Stack>
       </ThemeProvider>
-    </VaultProvider>
-  </AuthProvider>
+    </View>
   );
-  
 }
