@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from "react";
+import React, { createContext, useCallback, useContext, useMemo, useState, useRef } from "react";
 
 type Risk = "LOW" | "MEDIUM" | "HIGH";
 
@@ -6,14 +6,22 @@ interface RiskLevelContextValue {
   riskLevel: Risk;
   setRiskLevel: (level: Risk) => void;
   isExportDisabled: boolean;
-  requiresReauth: boolean;
+  needsFileReauth: boolean;
+  fileReauthCompleted: boolean;
+  completeFileReauth: () => void;
+  reauthInProgress: React.RefObject<boolean>;
 }
+
+const defaultRef = { current: false };
 
 const RiskLevelContext = createContext<RiskLevelContextValue>({
   riskLevel: "LOW",
   setRiskLevel: () => {},
   isExportDisabled: false,
-  requiresReauth: false,
+  needsFileReauth: false,
+  fileReauthCompleted: false,
+  completeFileReauth: () => {},
+  reauthInProgress: defaultRef,
 });
 
 export function useRiskLevel() {
@@ -22,17 +30,26 @@ export function useRiskLevel() {
 
 export function RiskLevelProvider({ children }: { children: React.ReactNode }) {
   const [riskLevel, setRiskLevelState] = useState<Risk>("LOW");
+  const [fileReauthCompleted, setFileReauthCompleted] = useState(false);
+  const reauthInProgress = useRef(false);
 
   const setRiskLevel = useCallback((level: Risk) => {
     setRiskLevelState(level);
+  }, []);
+
+  const completeFileReauth = useCallback(() => {
+    setFileReauthCompleted(true);
   }, []);
 
   const value = useMemo<RiskLevelContextValue>(() => ({
     riskLevel,
     setRiskLevel,
     isExportDisabled: riskLevel === "HIGH",
-    requiresReauth: riskLevel === "MEDIUM" || riskLevel === "HIGH",
-  }), [riskLevel, setRiskLevel]);
+    needsFileReauth: riskLevel === "MEDIUM" || riskLevel === "HIGH",
+    fileReauthCompleted,
+    completeFileReauth,
+    reauthInProgress,
+  }), [riskLevel, setRiskLevel, fileReauthCompleted, completeFileReauth]);
 
   return (
     <RiskLevelContext.Provider value={value}>
