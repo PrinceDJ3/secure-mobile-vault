@@ -1,6 +1,7 @@
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { useRiskLevel } from "@/context/RiskContext";
 import { useVault } from "@/context/VaultContext";
 import {
 cleanupTempFiles,
@@ -23,6 +24,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
+import * as LocalAuthentication from "expo-local-authentication";
 import * as Sharing from "expo-sharing";
 import { useVideoPlayer, VideoView } from "expo-video";
 import React, { useCallback, useEffect, useState } from "react";
@@ -95,6 +97,7 @@ function getFileType(mimeType: string): "photo" | "video" | "file" {
 
 export default function VaultScreen() {
   const { encryptionKey } = useVault();
+  const { needsFileReauth, fileReauthCompleted, completeFileReauth, reauthInProgress } = useRiskLevel();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -318,15 +321,10 @@ export default function VaultScreen() {
     }
   };
 
-  const handleItemPress = async (item: VaultItem) => {
-    if (!encryptionKey) {
-      Alert.alert("Error", "Encryption key not available. Please re-authenticate.");
-      return;
-    }
-
+  const openItem = async (item: VaultItem) => {
     setIsDecrypting(true);
     try {
-      const tempUri = await exportDecryptedFile(item.encrypted_path, item.id, item.file_extension ?? "", encryptionKey);
+      const tempUri = await exportDecryptedFile(item.encrypted_path, item.id, item.file_extension ?? "", encryptionKey!);
 
       setViewerItem(item);
       setViewerUri(tempUri);
@@ -336,6 +334,32 @@ export default function VaultScreen() {
     } finally {
       setIsDecrypting(false);
     }
+  };
+
+  const handleItemPress = async (item: VaultItem) => {
+    if (!encryptionKey) {
+      Alert.alert("Error", "Encryption key not available. Please re-authenticate.");
+      return;
+    }
+
+    if (needsFileReauth && !fileReauthCompleted) {
+      reauthInProgress.current = true;
+      try {
+        const result = await LocalAuthentication.authenticateAsync({
+          promptMessage: "Re-authenticate to view files",
+          fallbackLabel: "Use passcode",
+          disableDeviceFallback: false,
+          cancelLabel: "Cancel",
+        });
+
+        if (!result.success) return;
+        completeFileReauth();
+      } finally {
+        reauthInProgress.current = false;
+      }
+    }
+
+    await openItem(item);
   };
 
   const closeViewer = async () => {
