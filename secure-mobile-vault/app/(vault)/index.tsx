@@ -97,7 +97,7 @@ function getFileType(mimeType: string): "photo" | "video" | "file" {
 
 export default function VaultScreen() {
   const { encryptionKey } = useVault();
-  const { needsFileReauth, fileReauthCompleted, completeFileReauth, reauthInProgress } = useRiskLevel();
+  const { needsFileReauth, fileReauthCompleted, completeFileReauth, isExportDisabled, reauthInProgress } = useRiskLevel();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -921,7 +921,7 @@ export default function VaultScreen() {
             </Text>
             <TouchableOpacity
               onPress={async () => {
-                if (viewerUri) {
+                if (viewerUri && !isExportDisabled) {
                   const isAvailable = await Sharing.isAvailableAsync();
                   if (isAvailable) {
                     await Sharing.shareAsync(viewerUri, {
@@ -932,10 +932,14 @@ export default function VaultScreen() {
                 }
               }}
               style={styles.viewerShareButton}
+              disabled={isExportDisabled}
             >
-              <Ionicons name="share-outline" size={24} color="#FFFFFF" />
+              <Ionicons name="share-outline" size={24} color={isExportDisabled ? "#555" : "#FFFFFF"} />
             </TouchableOpacity>
           </View>
+          {isExportDisabled && (
+            <Text style={styles.shareDisabledText}>Sharing disabled for this session</Text>
+          )}
 
           {viewerUri && (
             <View style={styles.viewerContentContainer}>
@@ -966,7 +970,7 @@ export default function VaultScreen() {
             </Text>
             <TouchableOpacity
               onPress={async () => {
-                if (viewerUri) {
+                if (viewerUri && !isExportDisabled) {
                   const isAvailable = await Sharing.isAvailableAsync();
                   if (isAvailable) {
                     await Sharing.shareAsync(viewerUri, {
@@ -977,10 +981,14 @@ export default function VaultScreen() {
                 }
               }}
               style={styles.viewerShareButton}
+              disabled={isExportDisabled}
             >
-              <Ionicons name="share-outline" size={24} color="#FFFFFF" />
+              <Ionicons name="share-outline" size={24} color={isExportDisabled ? "#555" : "#FFFFFF"} />
             </TouchableOpacity>
           </View>
+          {isExportDisabled && (
+            <Text style={styles.shareDisabledText}>Sharing disabled for this session</Text>
+          )}
 
           {viewerUri && (
             <View style={styles.viewerContentContainer}>
@@ -1007,7 +1015,7 @@ export default function VaultScreen() {
             </Text>
             <TouchableOpacity
               onPress={async () => {
-                if (viewerUri) {
+                if (viewerUri && !isExportDisabled) {
                   const isAvailable = await Sharing.isAvailableAsync();
                   if (isAvailable) {
                     await Sharing.shareAsync(viewerUri, {
@@ -1018,10 +1026,14 @@ export default function VaultScreen() {
                 }
               }}
               style={styles.viewerShareButton}
+              disabled={isExportDisabled}
             >
-              <Ionicons name="share-outline" size={24} color="#FFFFFF" />
+              <Ionicons name="share-outline" size={24} color={isExportDisabled ? "#555" : "#FFFFFF"} />
             </TouchableOpacity>
           </View>
+          {isExportDisabled && (
+            <Text style={styles.shareDisabledText}>Sharing disabled for this session</Text>
+          )}
 
           {viewerUri && (
             <View style={styles.viewerDocumentContainer}>
@@ -1345,6 +1357,13 @@ const styles = StyleSheet.create({
   },
   viewerShareButton: {
     padding: 8,
+  },
+  shareDisabledText: {
+    color: "#888",
+    fontSize: 12,
+    textAlign: "center",
+    paddingVertical: 4,
+    backgroundColor: "rgba(0,0,0,0.6)",
   },
   viewerContentContainer: {
     flex: 1,
