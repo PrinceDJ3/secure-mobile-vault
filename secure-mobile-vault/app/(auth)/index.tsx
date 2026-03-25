@@ -1,6 +1,7 @@
 import { AppCard } from "@/components/AppCard";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { useAuth } from "@/context/AuthContext";
+import { useRiskLevel } from "@/context/RiskContext";
 import { useVault } from "@/context/VaultContext";
 import { scoreSession } from "@/ml/anomalyScorer";
 import { getLastFeatureVector, recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
@@ -19,6 +20,7 @@ export default function AuthScreen() {
   const [biometricType, setBiometricType] = useState('')
   const [isChecking, setIsChecking] = useState(true)
   const { onSignIn } = useAuth();
+  const { setRiskLevel } = useRiskLevel();
   const { setEncryptionKey } = useVault();
 
   useEffect(() => {
@@ -85,6 +87,7 @@ export default function AuthScreen() {
           const assessment = scoreSession(vector);
           if (assessment) {
             console.log(`[ML] Risk: ${assessment.risk} | Score: ${assessment.score.toFixed(4)}`);
+            setRiskLevel(assessment.risk);
           }
         });
 
