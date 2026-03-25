@@ -1,6 +1,7 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { AuthProvider } from "@/context/AuthContext";
 import { InactivityProvider, useInactivity } from "@/context/InactivityContext";
+import { RiskLevelProvider } from "@/context/RiskContext";
 import { VaultProvider } from "@/context/VaultContext";
 import { recordSessionEnd } from "@/ml/sessionLogger";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
@@ -99,11 +100,13 @@ export default function RootLayout() {
 
   return (
     <AuthProvider value={authContextValue}>
-      <VaultProvider>
-        <InactivityProvider onTimeout={handleInactivityTimeout}>
-          <AppContent />
-        </InactivityProvider>
-      </VaultProvider>
+      <RiskLevelProvider>
+        <VaultProvider>
+          <InactivityProvider onTimeout={handleInactivityTimeout}>
+            <AppContent />
+          </InactivityProvider>
+        </VaultProvider>
+      </RiskLevelProvider>
     </AuthProvider>
   );
 }
