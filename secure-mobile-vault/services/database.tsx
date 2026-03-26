@@ -2,16 +2,17 @@ import * as SQLite from 'expo-sqlite';
 
 const DATABASE_NAME = 'secure_vault.db';
 
-let db: SQLite.SQLiteDatabase | null = null;
+let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
-export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
-  if (db) {
-    return db;
+export function getDatabase(): Promise<SQLite.SQLiteDatabase> {
+  if (!dbPromise) {
+    dbPromise = (async () => {
+      const database = await SQLite.openDatabaseAsync(DATABASE_NAME);
+      await initializeDatabase(database);
+      return database;
+    })();
   }
-
-  db = await SQLite.openDatabaseAsync(DATABASE_NAME);
-  await initializeDatabase(db);
-  return db;
+  return dbPromise;
 }
 
 async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void> {
@@ -80,7 +81,7 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       id INTEGER PRIMARY KEY,
       key_salt TEXT NOT NULL, 
       key_check TEXT NOT NULL,
-      algorithm TEXT DEFAULT 'AES-256-GCM',
+      algorithm TEXT DEFAULT 'AES-256-CBC',
       created_at TEXT NOT NULL
     );
 
@@ -93,9 +94,10 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
 }
 
 export async function closeDatabase(): Promise<void> {
-  if (db) {
+  if (dbPromise) {
+    const db = await dbPromise;
     await db.closeAsync();
-    db = null;
+    dbPromise = null;
   }
 }
 
