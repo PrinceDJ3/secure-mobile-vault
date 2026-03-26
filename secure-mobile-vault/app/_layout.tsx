@@ -91,7 +91,7 @@ function AppSessionManager({
   onSignOut: () => Promise<void>;
 }) {
   const appState = useRef(AppState.currentState);
-  const { reauthInProgress } = useRiskLevel();
+  const { reauthInProgress, pickerActive } = useRiskLevel();
 
   useEffect(() => {
     const handleAppStateChange = async (nextAppState: AppStateStatus) => {
@@ -99,7 +99,7 @@ function AppSessionManager({
         appState.current === "active" &&
         nextAppState.match(/inactive|background/)
       ) {
-        if (reauthInProgress.current) {
+        if (reauthInProgress.current || pickerActive.current) {
           appState.current = nextAppState;
           return;
         }
@@ -114,7 +114,7 @@ function AppSessionManager({
         appState.current !== "active" &&
         nextAppState === "active"
       ) {
-        if (!reauthInProgress.current) {
+        if (!reauthInProgress.current && !pickerActive.current) {
           checkAuthStatus();
         }
       }
@@ -126,7 +126,7 @@ function AppSessionManager({
     return () => {
       subscription?.remove();
     };
-  }, [checkAuthStatus, reauthInProgress]);
+  }, [checkAuthStatus, reauthInProgress, pickerActive]);
 
   return <>{children}</>;
 }

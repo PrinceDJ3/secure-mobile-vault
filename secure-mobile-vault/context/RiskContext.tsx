@@ -10,6 +10,7 @@ interface RiskLevelContextValue {
   fileReauthCompleted: boolean;
   completeFileReauth: () => void;
   reauthInProgress: React.RefObject<boolean>;
+  pickerActive: React.RefObject<boolean>;
 }
 
 const defaultRef = { current: false };
@@ -22,6 +23,7 @@ const RiskLevelContext = createContext<RiskLevelContextValue>({
   fileReauthCompleted: false,
   completeFileReauth: () => {},
   reauthInProgress: defaultRef,
+  pickerActive: defaultRef,
 });
 
 export function useRiskLevel() {
@@ -32,6 +34,7 @@ export function RiskLevelProvider({ children }: { children: React.ReactNode }) {
   const [riskLevel, setRiskLevelState] = useState<Risk>("LOW");
   const [fileReauthCompleted, setFileReauthCompleted] = useState(false);
   const reauthInProgress = useRef(false);
+  const pickerActive = useRef(false);
 
   const setRiskLevel = useCallback((level: Risk) => {
     setRiskLevelState(level);
@@ -50,6 +53,7 @@ export function RiskLevelProvider({ children }: { children: React.ReactNode }) {
     fileReauthCompleted,
     completeFileReauth,
     reauthInProgress,
+    pickerActive,
   }), [riskLevel, setRiskLevel, fileReauthCompleted, completeFileReauth]);
 
   return (

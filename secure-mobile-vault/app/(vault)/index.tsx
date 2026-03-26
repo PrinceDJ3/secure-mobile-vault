@@ -97,7 +97,7 @@ function getFileType(mimeType: string): "photo" | "video" | "file" {
 
 export default function VaultScreen() {
   const { encryptionKey } = useVault();
-  const { needsFileReauth, fileReauthCompleted, completeFileReauth, isExportDisabled, reauthInProgress } = useRiskLevel();
+  const { needsFileReauth, fileReauthCompleted, completeFileReauth, isExportDisabled, reauthInProgress, pickerActive } = useRiskLevel();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
@@ -256,16 +256,19 @@ export default function VaultScreen() {
         return;
       }
 
+      pickerActive.current = true;
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsMultipleSelection: true,
         quality: 1,
       });
+      pickerActive.current = false;
 
       if (!result.canceled && result.assets.length > 0) {
         await importAssets(result.assets, "photo");
       }
     } catch (error) {
+      pickerActive.current = false;
       console.error("Error picking photos:", error);
       Alert.alert("Error", "Failed to open photo picker. Please try again.");
     }
@@ -283,16 +286,19 @@ export default function VaultScreen() {
         return;
       }
 
+      pickerActive.current = true;
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['videos'],
         allowsMultipleSelection: true,
         quality: 1,
       });
+      pickerActive.current = false;
 
       if (!result.canceled && result.assets.length > 0) {
         await importAssets(result.assets, "video");
       }
     } catch (error) {
+      pickerActive.current = false;
       console.error("Error picking videos:", error);
       Alert.alert("Error", "Failed to open video picker. Please try again.");
     }
@@ -300,10 +306,12 @@ export default function VaultScreen() {
 
   const pickFiles = async () => {
     try {
+      pickerActive.current = true;
       const result = await DocumentPicker.getDocumentAsync({
         multiple: true,
         copyToCacheDirectory: true,
       });
+      pickerActive.current = false;
 
       if (!result.canceled && result.assets.length > 0) {
         await importAssets(
@@ -316,6 +324,7 @@ export default function VaultScreen() {
         );
       }
     } catch (error) {
+      pickerActive.current = false;
       console.error("Error picking files:", error);
       Alert.alert("Error", "Failed to open file picker. Please try again.");
     }
