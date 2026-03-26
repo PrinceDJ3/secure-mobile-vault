@@ -35,6 +35,7 @@ export function RiskLevelProvider({ children }: { children: React.ReactNode }) {
 
   const setRiskLevel = useCallback((level: Risk) => {
     setRiskLevelState(level);
+    setFileReauthCompleted(false);
   }, []);
 
   const completeFileReauth = useCallback(() => {
