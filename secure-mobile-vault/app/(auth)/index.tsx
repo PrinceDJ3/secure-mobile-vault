@@ -4,7 +4,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useRiskLevel } from "@/context/RiskContext";
 import { useVault } from "@/context/VaultContext";
 import { scoreSession } from "@/ml/anomalyScorer";
-import { getLastFeatureVector, recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
+import { getLastFeatureVector, injectTestVector, recordUnlockStart, recordUnlockSuccess } from "@/ml/sessionLogger";
 import { initialiseVaultStorage } from "@/services";
 import { Buffer } from "buffer";
 import * as ExpoCrypto from "expo-crypto";
@@ -82,6 +82,10 @@ export default function AuthScreen() {
       });
       if (result.success) {
         await recordUnlockSuccess();
+
+        // DEV: uncomment ONE line below to force a risk level for testing
+        //await injectTestVector("MEDIUM");
+        // await injectTestVector("HIGH");
 
         getLastFeatureVector().then((vector) => {
           const assessment = scoreSession(vector);

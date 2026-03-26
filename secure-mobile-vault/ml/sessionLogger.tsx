@@ -53,8 +53,6 @@ export async function recordUnlockSuccess(): Promise<void> {
   ]);
 }
 
-
-
 // Called when app goes to background. Assembles and persists the final feature vector.
 export async function recordSessionEnd(): Promise<void> {
   const now = Date.now();
@@ -78,7 +76,9 @@ export async function recordSessionEnd(): Promise<void> {
   // No session was started (e.g. app backgrounded before auth)
   if (!sessionStartRaw) return;
 
-  const sessionDuration = (now - parseInt(sessionStartRaw, 10)) / 1000;
+  const MAX_SESSION_DURATION = 600; // 10 minutes — prevents corrupted sessions from skewing scores
+  const rawDuration = (now - parseInt(sessionStartRaw, 10)) / 1000;
+  const sessionDuration = Math.min(rawDuration, MAX_SESSION_DURATION);
 
   const vector: number[] = [
     parseFloat(hourSinRaw ?? "0"),
@@ -104,4 +104,26 @@ export async function getLastFeatureVector(): Promise<number[] | null> {
   const raw = await SecureStore.getItemAsync(Keys.LAST_FEATURE_VECTOR);
   if (!raw) return null;
   return JSON.parse(raw) as number[];
+}
+
+/**
+ * DEV-only: injects a pre-crafted feature vector that produces the desired
+ * risk level when scored. Vector order:
+ * [hour_sin, hour_cos, day_of_week, time_since_last_access, unlock_duration, session_duration]
+ */
+export async function injectTestVector(
+  risk: "MEDIUM" | "HIGH",
+): Promise<void> {
+  if (!__DEV__) return;
+
+  const vectors: Record<string, number[]> = {
+    MEDIUM: [-0.147, -0.431, 3, 50, 3, 125],
+    HIGH: [-0.147, -0.431, 3, 100, 15, 125],
+  };
+
+  await SecureStore.setItemAsync(
+    Keys.LAST_FEATURE_VECTOR,
+    JSON.stringify(vectors[risk]),
+  );
+  console.log(`[ML][TEST] Injected ${risk} test vector`);
 }
