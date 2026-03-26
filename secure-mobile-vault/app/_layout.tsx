@@ -1,7 +1,7 @@
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { AuthProvider } from "@/context/AuthContext";
 import { InactivityProvider, useInactivity } from "@/context/InactivityContext";
-import { RiskLevelProvider } from "@/context/RiskContext";
+import { RiskLevelProvider, useRiskLevel } from "@/context/RiskContext";
 import { VaultProvider } from "@/context/VaultContext";
 import { recordSessionEnd } from "@/ml/sessionLogger";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
@@ -31,7 +31,6 @@ function useProtectedRoute(isAuthenticated: boolean | null) {
 
 export default function RootLayout() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
-  const appState = useRef(AppState.currentState);
 
   const checkAuthStatus = useCallback(async () => {
     try {
@@ -47,36 +46,6 @@ export default function RootLayout() {
     checkAuthStatus();
   }, [checkAuthStatus]);
 
-  // Clear authentication when app goes to background and re-check when app comes to foreground
-  useEffect(() => {
-    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
-      if (
-        appState.current === "active" &&
-        nextAppState.match(/inactive|background/)
-      ) {
-        try {
-          await recordSessionEnd();
-          await SecureStore.deleteItemAsync(AUTH_KEY);
-          setIsAuthenticated(false);
-        } catch (error) {
-          console.error("Error clearing auth on background:", error);
-        }
-      } else if (
-        appState.current !== "active" &&
-        nextAppState === "active"
-      ) {
-        checkAuthStatus();
-      }
-      appState.current = nextAppState;
-    };
-
-    const subscription = AppState.addEventListener("change", handleAppStateChange);
-
-    return () => {
-      subscription?.remove();
-    };
-  }, [checkAuthStatus]);
-
   const onSignIn = useCallback(() => {
     setIsAuthenticated(true);
   }, []);
@@ -85,10 +54,6 @@ export default function RootLayout() {
     await SecureStore.deleteItemAsync(AUTH_KEY);
     setIsAuthenticated(false);
   }, []);
-
-  const handleInactivityTimeout = useCallback(async () => {
-    await onSignOut();
-  }, [onSignOut]);
 
   const authContextValue = useMemo(() => ({ onSignIn, onSignOut }), [onSignIn, onSignOut]);
 
@@ -101,14 +66,69 @@ export default function RootLayout() {
   return (
     <AuthProvider value={authContextValue}>
       <RiskLevelProvider>
-        <VaultProvider>
-          <InactivityProvider onTimeout={handleInactivityTimeout}>
-            <AppContent />
-          </InactivityProvider>
-        </VaultProvider>
+        <AppSessionManager
+          checkAuthStatus={checkAuthStatus}
+          onSignOut={onSignOut}
+        >
+          <VaultProvider>
+            <InactivityProvider onTimeout={onSignOut}>
+              <AppContent />
+            </InactivityProvider>
+          </VaultProvider>
+        </AppSessionManager>
       </RiskLevelProvider>
     </AuthProvider>
   );
+}
+
+function AppSessionManager({
+  children,
+  checkAuthStatus,
+  onSignOut,
+}: {
+  children: React.ReactNode;
+  checkAuthStatus: () => Promise<void>;
+  onSignOut: () => Promise<void>;
+}) {
+  const appState = useRef(AppState.currentState);
+  const { reauthInProgress } = useRiskLevel();
+
+  useEffect(() => {
+    const handleAppStateChange = async (nextAppState: AppStateStatus) => {
+      if (
+        appState.current === "active" &&
+        nextAppState.match(/inactive|background/)
+      ) {
+        if (reauthInProgress.current) {
+          appState.current = nextAppState;
+          return;
+        }
+
+        try {
+          await recordSessionEnd();
+          await SecureStore.deleteItemAsync(AUTH_KEY);
+        } catch (error) {
+          console.error("Error clearing auth on background:", error);
+        }
+      } else if (
+        appState.current !== "active" &&
+        nextAppState === "active"
+      ) {
+        if (!reauthInProgress.current) {
+          checkAuthStatus();
+        }
+      }
+      appState.current = nextAppState;
+    };
+
+    const subscription = AppState.addEventListener("change", handleAppStateChange);
+
+    return () => {
+      subscription?.remove();
+    };
+  }, [checkAuthStatus, reauthInProgress]);
+
+  return <>{children}</>;
 }
 
 function AppContent() {
