@@ -558,7 +558,7 @@ export default function VaultScreen() {
                     <Ionicons
                       name="folder"
                       size={32}
-                      color={folder.color || colors.folderYellow}
+                      color={colors.folderYellow}
                     />
                   </View>
                   <Text style={styles.folderName} numberOfLines={1}>

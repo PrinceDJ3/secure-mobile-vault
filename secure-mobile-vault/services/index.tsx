@@ -63,3 +63,6 @@ export {
   setAutoLockTimeout,
   TIMEOUT_OPTIONS,
 } from "./settingsRepo";
+
+// Vault Reset
+export { deleteAllVaultData } from "./vaultReset";

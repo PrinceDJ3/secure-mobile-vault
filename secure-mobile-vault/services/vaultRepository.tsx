@@ -224,7 +224,7 @@ async function collectFolderTree(rootId: string): Promise<string[]> {
   const db = await getDatabase();
   const ids = [rootId];
   const queue = [rootId];
-
+  // breadth-first search
   while (queue.length > 0) {
     const parentId = queue.shift()!;
     const children = await db.getAllAsync<{ id: string }>(
