@@ -97,16 +97,9 @@ export async function deleteEncryptedFile(filePath: string): Promise<void> {
   }
 }
 
-export async function deleteVaultItemFiles(
-  id: string,
-  thumbnailPath: string | null,
-): Promise<void> {
+export async function deleteVaultItemFiles(id: string): Promise<void> {
   const filePath = getEncryptedFilePath(id);
   await deleteEncryptedFile(filePath);
-
-  if (thumbnailPath) {
-    await deleteEncryptedFile(thumbnailPath);
-  }
 }
 
 export async function importAndEncryptFile(

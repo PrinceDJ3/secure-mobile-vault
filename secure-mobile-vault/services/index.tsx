@@ -2,12 +2,8 @@
 export {
   closeDatabase,
   getDatabase,
-  type EncryptionMetadata,
   type Folder,
-  type Setting,
-  type Tag,
   type VaultItem,
-  type VaultItemTag,
 } from "./database";
 
 // Encryption
@@ -48,7 +44,6 @@ export {
   getActiveVaultItems,
   getAllFolders,
   getChildFolders,
-  getFavoriteVaultItems,
   getFolderById,
   getRootFolders,
   getVaultItemById,
@@ -57,7 +52,6 @@ export {
   moveToFolder,
   permanentlyDeleteVaultItem,
   renameVaultItem,
-  toggleFavorite,
   updateFolder,
   type CreateFolderInput,
   type CreateVaultItemInput,

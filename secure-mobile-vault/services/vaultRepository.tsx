@@ -19,7 +19,6 @@ export interface CreateVaultItemInput {
   file_size: number;
   file_extension: string;
   encrypted_path: string;
-  thumbnail_path?: string;
   folder_id?: string;
 }
 
@@ -34,8 +33,8 @@ export async function createVaultItem(
   const result = await db.runAsync(
     `INSERT INTO vault_items (
       id, name, file_type, mime_type, file_size, file_extension,
-      encrypted_path, thumbnail_path, folder_id, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      encrypted_path, folder_id, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.name,
@@ -44,7 +43,6 @@ export async function createVaultItem(
       input.file_size,
       input.file_extension,
       input.encrypted_path,
-      input.thumbnail_path || null,
       input.folder_id || null,
       timestamp,
       timestamp,
@@ -64,7 +62,7 @@ export async function getVaultItemById(id: string): Promise<VaultItem | null> {
 export async function getActiveVaultItems(): Promise<VaultItem[]> {
   const db = await getDatabase();
   return db.getAllAsync<VaultItem>(
-    "SELECT * FROM vault_items WHERE deleted_at IS NULL ORDER BY created_at DESC",
+    "SELECT * FROM vault_items ORDER BY created_at DESC",
   );
 }
 
@@ -73,7 +71,7 @@ export async function getVaultItemsByType(
 ): Promise<VaultItem[]> {
   const db = await getDatabase();
   return db.getAllAsync<VaultItem>(
-    "SELECT * FROM vault_items WHERE file_type = ? AND deleted_at IS NULL ORDER BY created_at DESC",
+    "SELECT * FROM vault_items WHERE file_type = ? ORDER BY created_at DESC",
     [fileType],
   );
 }
@@ -84,19 +82,12 @@ export async function getVaultItemsByFolder(
   const db = await getDatabase();
   if (folderId === null) {
     return db.getAllAsync<VaultItem>(
-      "SELECT * FROM vault_items WHERE folder_id IS NULL AND deleted_at IS NULL ORDER BY created_at DESC",
+      "SELECT * FROM vault_items WHERE folder_id IS NULL ORDER BY created_at DESC",
     );
   }
   return db.getAllAsync<VaultItem>(
-    "SELECT * FROM vault_items WHERE folder_id = ? AND deleted_at IS NULL ORDER BY created_at DESC",
+    "SELECT * FROM vault_items WHERE folder_id = ? ORDER BY created_at DESC",
     [folderId],
-  );
-}
-
-export async function getFavoriteVaultItems(): Promise<VaultItem[]> {
-  const db = await getDatabase();
-  return db.getAllAsync<VaultItem>(
-    "SELECT * FROM vault_items WHERE is_favorite = 1 AND deleted_at IS NULL ORDER BY created_at DESC",
   );
 }
 
@@ -105,18 +96,10 @@ export async function permanentlyDeleteVaultItem(id: string): Promise<void> {
   const item = await getVaultItemById(id);
 
   if (item) {
-    await deleteVaultItemFiles(id, item.thumbnail_path);
+    await deleteVaultItemFiles(id);
 
     await db.runAsync("DELETE FROM vault_items WHERE id = ?", [id]);
   }
-}
-
-export async function toggleFavorite(id: string): Promise<void> {
-  const db = await getDatabase();
-  await db.runAsync(
-    "UPDATE vault_items SET is_favorite = 1 - is_favorite, updated_at = ? WHERE id = ?",
-    [now(), id],
-  );
 }
 
 export async function moveToFolder(
@@ -145,8 +128,6 @@ export async function renameVaultItem(
 
 export interface CreateFolderInput {
   name: string;
-  color?: string;
-  icon?: string;
   parent_id?: string;
 }
 
@@ -156,13 +137,11 @@ export async function createFolder(input: CreateFolderInput): Promise<Folder> {
   const timestamp = now();
 
   await db.runAsync(
-    `INSERT INTO folders (id, name, color, icon, parent_id, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?)`,
     [
       id,
       input.name,
-      input.color || null,
-      input.icon || null,
       input.parent_id || null,
       timestamp,
       timestamp,
@@ -179,14 +158,14 @@ export async function getFolderById(id: string): Promise<Folder | null> {
 export async function getRootFolders(): Promise<Folder[]> {
   const db = await getDatabase();
   return db.getAllAsync<Folder>(
-    'SELECT * FROM folders WHERE parent_id IS NULL AND deleted_at IS NULL ORDER BY name'
+    'SELECT * FROM folders WHERE parent_id IS NULL ORDER BY name'
   );
 }
 
 export async function getChildFolders(parentId: string): Promise<Folder[]> {
   const db = await getDatabase();
   return db.getAllAsync<Folder>(
-    'SELECT * FROM folders WHERE parent_id = ? AND deleted_at IS NULL ORDER BY name',
+    'SELECT * FROM folders WHERE parent_id = ? ORDER BY name',
     [parentId]
   );
 }
@@ -194,13 +173,13 @@ export async function getChildFolders(parentId: string): Promise<Folder[]> {
 export async function getAllFolders(): Promise<Folder[]> {
   const db = await getDatabase();
   return db.getAllAsync<Folder>(
-    'SELECT * FROM folders WHERE deleted_at IS NULL ORDER BY name'
+    'SELECT * FROM folders ORDER BY name'
   );
 }
 
 export async function updateFolder(
   id: string,
-  updates: Partial<Pick<Folder, 'name' | 'color' | 'icon' | 'parent_id'>>
+  updates: Partial<Pick<Folder, 'name' | 'parent_id'>>
 ): Promise<void> {
   const db = await getDatabase();
   const fields: string[] = [];
@@ -209,14 +188,6 @@ export async function updateFolder(
   if (updates.name !== undefined) {
     fields.push('name = ?');
     values.push(updates.name);
-  }
-  if (updates.color !== undefined) {
-    fields.push('color = ?');
-    values.push(updates.color);
-  }
-  if (updates.icon !== undefined) {
-    fields.push('icon = ?');
-    values.push(updates.icon);
   }
   if (updates.parent_id !== undefined) {
     fields.push('parent_id = ?');
