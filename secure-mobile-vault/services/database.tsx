@@ -32,7 +32,7 @@ async function initializeDatabase(database: SQLite.SQLiteDatabase): Promise<void
       folder_id TEXT,
       created_at TEXT NOT NULL,
       updated_at TEXT NOT NULL,
-      FOREIGN KEY (folder_id) REFERENCES folders(id) ON DELETE SET NULL
+      FOREIGN KEY (folder_id) REFERENCES folders(id) ON DELETE CASCADE
     );
 
     -- Table 2: folders

@@ -208,21 +208,34 @@ export async function updateFolder(
 
 export async function deleteFolder(id: string): Promise<void> {
   const db = await getDatabase();
-  const folder = await getFolderById(id);
 
-  if (folder) {
-    // Move items in this folder to parent folder
-    await db.runAsync(
-      'UPDATE vault_items SET folder_id = ?, updated_at = ? WHERE folder_id = ?',
-      [folder.parent_id, now(), id]
+  const allFolderIds = await collectFolderTree(id);
+
+  const items = await db.getAllAsync<VaultItem>(
+    `SELECT id FROM vault_items WHERE folder_id IN (${allFolderIds.map(() => '?').join(',')})`,
+    allFolderIds,
+  );
+  await Promise.all(items.map((item) => deleteVaultItemFiles(item.id)));
+
+  await db.runAsync('DELETE FROM folders WHERE id = ?', [id]);
+}
+
+async function collectFolderTree(rootId: string): Promise<string[]> {
+  const db = await getDatabase();
+  const ids = [rootId];
+  const queue = [rootId];
+
+  while (queue.length > 0) {
+    const parentId = queue.shift()!;
+    const children = await db.getAllAsync<{ id: string }>(
+      'SELECT id FROM folders WHERE parent_id = ?',
+      [parentId],
     );
-
-    // Move child folders to parent folder
-    await db.runAsync(
-      'UPDATE folders SET parent_id = ?, updated_at = ? WHERE parent_id = ?',
-      [folder.parent_id, now(), id]
-    );
-
-    await db.runAsync('DELETE FROM folders WHERE id = ?', [id]);
+    for (const child of children) {
+      ids.push(child.id);
+      queue.push(child.id);
+    }
   }
+
+  return ids;
 }
