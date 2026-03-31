@@ -99,6 +99,12 @@ export async function recordSessionEnd(): Promise<void> {
   }
 }
 
+export async function clearAllSessionData(): Promise<void> {
+  await Promise.all(
+    Object.values(Keys).map((key) => SecureStore.deleteItemAsync(key)),
+  );
+}
+
 /** Returns the last completed feature vector, or null if none exists yet. */
 export async function getLastFeatureVector(): Promise<number[] | null> {
   const raw = await SecureStore.getItemAsync(Keys.LAST_FEATURE_VECTOR);
