@@ -2,7 +2,8 @@ import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { useInactivity } from "@/context/InactivityContext";
-import { getAutoLockTimeout, setAutoLockTimeout, TIMEOUT_OPTIONS } from "@/services";
+import { useVault } from "@/context/VaultContext";
+import { deleteAllVaultData, getAutoLockTimeout, setAutoLockTimeout, TIMEOUT_OPTIONS } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import { Alert, LayoutAnimation, Platform, ScrollView, StyleSheet, Text, TouchableOpacity, UIManager, View } from "react-native";
@@ -12,6 +13,7 @@ import { Alert, LayoutAnimation, Platform, ScrollView, StyleSheet, Text, Touchab
 export default function SettingsScreen() {
   const { onSignOut } = useAuth();
   const { reloadTimeout } = useInactivity();
+  const { setEncryptionKey } = useVault();
   const [selectedTimeout, setSelectedTimeout] = useState<number>(0);
   const [expanded, setExpanded] = useState(false);
 
@@ -38,6 +40,43 @@ export default function SettingsScreen() {
         { text: 'Cancel', style: 'cancel' },
         { text: 'Sign Out', style: 'destructive', onPress: onSignOut },
       ]);
+  };
+
+  const handleDeleteVault = () => {
+    Alert.alert(
+      'Delete Vault Content & Settings',
+      'This will permanently delete all files, folders, encryption keys, and settings. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Everything',
+          style: 'destructive',
+          onPress: () => {
+            Alert.alert(
+              'Are you sure?',
+              'All vault data will be permanently erased and the app will restart fresh.',
+              [
+                { text: 'Cancel', style: 'cancel' },
+                {
+                  text: 'Delete',
+                  style: 'destructive',
+                  onPress: async () => {
+                    try {
+                      await deleteAllVaultData();
+                      setEncryptionKey(null);
+                      onSignOut();
+                    } catch (error) {
+                      console.error('Failed to delete vault data:', error);
+                      Alert.alert('Error', 'Failed to delete vault data. Please try again.');
+                    }
+                  },
+                },
+              ],
+            );
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -104,6 +143,15 @@ export default function SettingsScreen() {
         >
           <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
           <Text style={styles.signOutButtonText}>Sign Out</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.deleteVaultButton}
+          onPress={handleDeleteVault}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
+          <Text style={styles.deleteVaultButtonText}>Delete Vault Content & Settings</Text>
         </TouchableOpacity>
       </ScrollView>
       <CustomTabBar />
@@ -190,6 +238,24 @@ const styles = StyleSheet.create({
   },
   signOutButtonText: {
     color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  deleteVaultButton: {
+    backgroundColor: '#1C1C1E',
+    borderWidth: 1,
+    borderColor: '#FF453A',
+    paddingVertical: 16,
+    paddingHorizontal: 32,
+    borderRadius: 12,
+    alignItems: 'center',
+    marginTop: 16,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  deleteVaultButtonText: {
+    color: '#FF453A',
     fontSize: 16,
     fontWeight: '600',
   },
