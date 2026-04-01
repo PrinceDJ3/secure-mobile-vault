@@ -2,6 +2,7 @@ import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useAuth } from "@/context/AuthContext";
 import { useInactivity } from "@/context/InactivityContext";
+import { useRiskLevel } from "@/context/RiskContext";
 import { useVault } from "@/context/VaultContext";
 import { deleteAllVaultData, getAutoLockTimeout, setAutoLockTimeout, TIMEOUT_OPTIONS } from "@/services";
 import { Ionicons } from "@expo/vector-icons";
@@ -13,6 +14,7 @@ import { Alert, LayoutAnimation, Platform, ScrollView, StyleSheet, Text, Touchab
 export default function SettingsScreen() {
   const { onSignOut } = useAuth();
   const { reloadTimeout } = useInactivity();
+  const { riskLevel } = useRiskLevel();
   const { setEncryptionKey } = useVault();
   const [selectedTimeout, setSelectedTimeout] = useState<number>(0);
   const [expanded, setExpanded] = useState(false);
@@ -43,6 +45,22 @@ export default function SettingsScreen() {
   };
 
   const handleDeleteVault = () => {
+    if (riskLevel === 'HIGH') {
+      Alert.alert(
+        'Action Blocked',
+        'Vault deletion is not available during a high-risk session. Please try again later.',
+      );
+      return;
+    }
+
+    if (riskLevel === 'MEDIUM') {
+      Alert.alert(
+        'Medium Risk Detected',
+        'Your current session has a medium risk score. Vault deletion is not available until the risk level returns to normal.',
+      );
+      return;
+    }
+
     Alert.alert(
       'Delete Vault Content & Settings',
       'This will permanently delete all files, folders, encryption keys, and settings. This action cannot be undone.',
@@ -137,21 +155,55 @@ export default function SettingsScreen() {
         )}
 
         <TouchableOpacity
+          style={[
+            styles.deleteVaultButton,
+            riskLevel !== 'LOW' && styles.deleteVaultButtonDisabled,
+          ]}
+          onPress={handleDeleteVault}
+          activeOpacity={0.8}
+        >
+          <Ionicons
+            name="trash-outline"
+            size={20}
+            color={riskLevel !== 'LOW' ? '#8E8E93' : '#FFFFFF'}
+          />
+          <Text
+            style={[
+              styles.deleteVaultButtonText,
+              riskLevel !== 'LOW' && styles.deleteVaultButtonTextDisabled,
+            ]}
+          >
+            Delete Vault Content & Settings
+          </Text>
+        </TouchableOpacity>
+        {riskLevel !== 'LOW' && (
+          <View style={[
+            styles.riskBanner,
+            riskLevel === 'HIGH' ? styles.riskBannerHigh : styles.riskBannerMedium,
+          ]}>
+            <Ionicons
+              name="warning-outline"
+              size={16}
+              color={riskLevel === 'HIGH' ? '#FF453A' : '#FFD60A'}
+            />
+            <Text style={[
+              styles.riskBannerText,
+              riskLevel === 'HIGH' ? styles.riskBannerTextHigh : styles.riskBannerTextMedium,
+            ]}>
+              {riskLevel === 'HIGH'
+                ? 'Blocked — high-risk session detected'
+                : 'Unavailable — elevated risk session'}
+            </Text>
+          </View>
+        )}
+
+        <TouchableOpacity
           style={styles.signOutButton}
           onPress={handleSignOut}
           activeOpacity={0.8}
         >
           <Ionicons name="log-out-outline" size={20} color="#FFFFFF" />
           <Text style={styles.signOutButtonText}>Sign Out</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.deleteVaultButton}
-          onPress={handleDeleteVault}
-          activeOpacity={0.8}
-        >
-          <Ionicons name="trash-outline" size={20} color="#FFFFFF" />
-          <Text style={styles.deleteVaultButtonText}>Delete Vault Content & Settings</Text>
         </TouchableOpacity>
       </ScrollView>
       <CustomTabBar />
@@ -258,5 +310,37 @@ const styles = StyleSheet.create({
     color: '#FF453A',
     fontSize: 16,
     fontWeight: '600',
+  },
+  deleteVaultButtonDisabled: {
+    borderColor: '#3A3A3C',
+    opacity: 0.6,
+  },
+  deleteVaultButtonTextDisabled: {
+    color: '#8E8E93',
+  },
+  riskBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    marginTop: 10,
+  },
+  riskBannerMedium: {
+    backgroundColor: '#FFD60A15',
+  },
+  riskBannerHigh: {
+    backgroundColor: '#FF453A15',
+  },
+  riskBannerText: {
+    fontSize: 13,
+    fontWeight: '500',
+  },
+  riskBannerTextMedium: {
+    color: '#FFD60A',
+  },
+  riskBannerTextHigh: {
+    color: '#FF453A',
   },
 });
