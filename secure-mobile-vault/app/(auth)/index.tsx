@@ -84,7 +84,7 @@ export default function AuthScreen() {
         await recordUnlockSuccess();
 
         // DEV: uncomment ONE line below to force a risk level for testing
-        //await injectTestVector("MEDIUM");
+        // await injectTestVector("MEDIUM");
         // await injectTestVector("HIGH");
 
         getLastFeatureVector().then((vector) => {

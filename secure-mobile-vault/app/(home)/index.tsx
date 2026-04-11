@@ -1,10 +1,84 @@
 import { AppCard } from "@/components/AppCard";
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { VaultItem } from "@/services/database";
 import { getLastFeatureVector } from "@/ml/sessionLogger";
 import * as SecureStore from "expo-secure-store";
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+function formatBytes(bytes: number): string {
+  if (bytes === 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  const i = Math.floor(Math.log(bytes) / Math.log(1024));
+  const value = bytes / Math.pow(1024, i);
+  return `${value % 1 === 0 ? value : value.toFixed(1)} ${units[i]}`;
+}
+
+function getTime(isoString: string): string {
+  const date = new Date(isoString);
+  const now = new Date();
+  const diffMs = now.getTime() - date.getTime();
+  const diffMins = Math.floor(diffMs / 60_000);
+  const diffHours = Math.floor(diffMs / 3_600_000);
+  const diffDays = Math.floor(diffMs / 86_400_000);
+
+  if (diffMins < 1) return "Just now";
+  if (diffMins < 60) return `${diffMins}m ago`;
+  if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return "Yesterday";
+  if (diffDays < 7) return `${diffDays}d ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+function formatLastAccess(timestampMs: number): string {
+  const date = new Date(timestampMs);
+  const now = new Date();
+  const time = date.toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+  });
+  const isToday =
+    date.getDate() === now.getDate() &&
+    date.getMonth() === now.getMonth() &&
+    date.getFullYear() === now.getFullYear();
+  if (isToday) return `Today at ${time}`;
+  const dateStr = date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  return `${dateStr} at ${time}`;
+}
+
+interface VaultStats {
+  total: number;
+  photos: number;
+  videos: number;
+  files: number;
+  totalBytes: number;
+  lastItem: VaultItem | null;
+}
+
+function computeStats(items: VaultItem[]): VaultStats {
+  let photos = 0;
+  let videos = 0;
+  let files = 0;
+  let totalBytes = 0;
+  for (const item of items) {
+    if (item.file_type === "photo") photos++;
+    else if (item.file_type === "video") videos++;
+    else files++;
+    totalBytes += item.file_size ?? 0;
+  }
+  return {
+    total: items.length,
+    photos,
+    videos,
+    files,
+    totalBytes,
+    lastItem: items.length > 0 ? items[0] : null,
+  };
+}
 
 const ML_KEYS = [
   "ml_unlock_start",
@@ -45,11 +119,11 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <ScrollView style={styles.scrollView} contentContainerStyle={styles.contentContainer}>
-        <ScreenHeader 
-          title="Home" 
-          subtitle="Welcome to your secure app" 
-        />
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.contentContainer}
+      >
+        <ScreenHeader title="Home" subtitle="Welcome to your secure app" />
 
         <AppCard>
           <Text style={styles.cardTitle}>Authentication Successful</Text>
@@ -103,7 +177,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: "#000000",
   },
   scrollView: {
     flex: 1,
@@ -114,72 +188,72 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 20,
-    fontWeight: '600',
-    color: '#FFFFFF',
+    fontWeight: "600",
+    color: "#FFFFFF",
     marginBottom: 12,
   },
   cardText: {
     fontSize: 16,
-    color: '#8E8E93',
+    color: "#8E8E93",
     marginBottom: 8,
     lineHeight: 24,
   },
   debugCard: {
     marginTop: 20,
-    backgroundColor: '#1C1C1E',
+    backgroundColor: "#1C1C1E",
     borderRadius: 16,
     padding: 16,
     borderWidth: 1,
-    borderColor: '#FF9500',
+    borderColor: "#FF9500",
   },
   debugHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: 12,
   },
   debugTitle: {
     fontSize: 16,
-    fontWeight: '700',
-    color: '#FF9500',
+    fontWeight: "700",
+    color: "#FF9500",
   },
   refreshButton: {
-    backgroundColor: '#FF9500',
+    backgroundColor: "#FF9500",
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 8,
   },
   refreshText: {
-    color: '#000',
+    color: "#000",
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: "600",
   },
   debugSectionTitle: {
     fontSize: 13,
-    fontWeight: '600',
-    color: '#8E8E93',
-    textTransform: 'uppercase',
+    fontWeight: "600",
+    color: "#8E8E93",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
     marginBottom: 8,
   },
   debugRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
     paddingVertical: 4,
   },
   debugKey: {
     fontSize: 13,
-    color: '#AAAAAA',
-    fontFamily: 'Courier',
+    color: "#AAAAAA",
+    fontFamily: "Courier",
   },
   debugValue: {
     fontSize: 13,
-    color: '#FFFFFF',
-    fontFamily: 'Courier',
+    color: "#FFFFFF",
+    fontFamily: "Courier",
   },
   debugNull: {
     fontSize: 13,
-    color: '#666',
-    fontStyle: 'italic',
+    color: "#666",
+    fontStyle: "italic",
   },
 });
