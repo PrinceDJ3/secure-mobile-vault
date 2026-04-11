@@ -1,14 +1,20 @@
 import { AppCard } from "@/components/AppCard";
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { getLastFeatureVector } from "@/ml/sessionLogger";
 import { VaultItem } from "@/services/database";
 import { getActiveVaultItems } from "@/services/vaultRepository";
-import { getLastFeatureVector } from "@/ml/sessionLogger";
+import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
 import React, { useCallback, useEffect, useState } from "react";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { Ionicons } from "@expo/vector-icons";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -142,7 +148,9 @@ export default function HomeScreen() {
         setStats(computeStats(items));
         setLastAccess(accessRaw);
       })();
-      return () => { cancelled = true; };
+      return () => {
+        cancelled = true;
+      };
     }, []),
   );
 
@@ -152,7 +160,10 @@ export default function HomeScreen() {
         style={styles.scrollView}
         contentContainerStyle={styles.contentContainer}
       >
-        <ScreenHeader title="Vault" subtitle="Your secure storage at a glance" />
+        <ScreenHeader
+          title="Vault"
+          subtitle="Your secure storage at a glance"
+        />
 
         <AppCard>
           <View style={styles.securityRow}>
@@ -181,10 +192,47 @@ export default function HomeScreen() {
             </View>
             <View style={styles.overviewDivider} />
             <View style={styles.overviewStat}>
-              <Text style={styles.overviewValue}>{formatBytes(stats.totalBytes)}</Text>
+              <Text style={styles.overviewValue}>
+                {formatBytes(stats.totalBytes)}
+              </Text>
               <Text style={styles.overviewLabel}>Storage</Text>
             </View>
           </View>
+        </AppCard>
+
+        <AppCard>
+          <View style={styles.typeRow}>
+            <View style={styles.typeStat}>
+              <Ionicons name="image" size={22} color="#0A84FF" />
+              <Text style={styles.typeCount}>{stats.photos}</Text>
+              <Text style={styles.typeLabel}>Photos</Text>
+            </View>
+            <View style={styles.typeStat}>
+              <Ionicons name="videocam" size={22} color="#BF5AF2" />
+              <Text style={styles.typeCount}>{stats.videos}</Text>
+              <Text style={styles.typeLabel}>Videos</Text>
+            </View>
+            <View style={styles.typeStat}>
+              <Ionicons name="document" size={22} color="#FF9F0A" />
+              <Text style={styles.typeCount}>{stats.files}</Text>
+              <Text style={styles.typeLabel}>Files</Text>
+            </View>
+          </View>
+        </AppCard>
+
+        <AppCard>
+          <View style={styles.recentHeader}>
+            <Ionicons name="time" size={18} color="#8E8E93" />
+            <Text style={styles.recentTitle}>Recent Activity</Text>
+          </View>
+          {stats.lastItem ? (
+            <Text style={styles.recentText}>
+              Last added: {stats.lastItem.name} —{" "}
+              {getTime(stats.lastItem.created_at)}
+            </Text>
+          ) : (
+            <Text style={styles.recentEmpty}>No items yet</Text>
+          )}
         </AppCard>
 
         {/* TODO: Remove — temporary ML debug card */}
@@ -273,6 +321,46 @@ const styles = StyleSheet.create({
     width: 1,
     height: 40,
     backgroundColor: "#2C2C2E",
+  },
+  typeRow: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+  },
+  typeStat: {
+    alignItems: "center",
+    gap: 6,
+  },
+  typeCount: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  typeLabel: {
+    fontSize: 12,
+    color: "#8E8E93",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  recentHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  recentTitle: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#FFFFFF",
+  },
+  recentText: {
+    fontSize: 14,
+    color: "#8E8E93",
+    lineHeight: 20,
+  },
+  recentEmpty: {
+    fontSize: 14,
+    color: "#666",
+    fontStyle: "italic",
   },
   debugCard: {
     marginTop: 20,
