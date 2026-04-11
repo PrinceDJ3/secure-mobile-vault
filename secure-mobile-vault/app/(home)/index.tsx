@@ -95,6 +95,7 @@ export default function HomeScreen() {
 
   useFocusEffect(
     useCallback(() => {
+      // Guard against setting state after the screen loses focus mid-fetch.
       let cancelled = false;
       (async () => {
         const [items, accessRaw] = await Promise.all([

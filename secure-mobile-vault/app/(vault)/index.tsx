@@ -116,6 +116,7 @@ export default function VaultScreen() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
+  // Tracks parent folders for in-screen navigation (no router involved).
   const [folderStack, setFolderStack] = useState<
     { id: string | null; name: string }[]
   >([]);
@@ -208,6 +209,7 @@ export default function VaultScreen() {
       Alert.alert("Success", `${successCount} item(s) added to vault.`);
     } catch (error) {
       console.error("Error importing files:", error);
+      // Partial failures don't abort the batch; report how many succeeded.
       Alert.alert(
         "Error",
         `Failed to import some files. ${successCount} of ${assets.length} succeeded.`
@@ -256,6 +258,7 @@ export default function VaultScreen() {
         return;
       }
 
+      // Pause inactivity timer while the native picker is open.
       pickerActive.current = true;
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
@@ -351,7 +354,9 @@ export default function VaultScreen() {
       return;
     }
 
+    // At MEDIUM/HIGH risk, require biometric re-auth before viewing files.
     if (needsFileReauth && !fileReauthCompleted) {
+      // Pause inactivity timer during the biometric prompt.
       reauthInProgress.current = true;
       try {
         const result = await LocalAuthentication.authenticateAsync({
@@ -374,6 +379,7 @@ export default function VaultScreen() {
   const closeViewer = async () => {
     setViewerItem(null);
     setViewerUri(null);
+    // Wipe decrypted copies from temp so plaintext doesn't persist on disk.
     await cleanupTempFiles();
   };
 
@@ -645,6 +651,7 @@ export default function VaultScreen() {
           style={styles.modalOverlay}
           onPress={() => setShowAddModal(false)}
         >
+          {/* Prevents taps on content from dismissing the modal */}
           <Pressable style={styles.modalContent} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>Add to Vault</Text>
@@ -928,6 +935,7 @@ export default function VaultScreen() {
             <Text style={styles.viewerTitle} numberOfLines={1}>
               {viewerItem?.name}
             </Text>
+            {/* Disabled at HIGH risk to prevent data exfiltration */}
             <TouchableOpacity
               onPress={async () => {
                 if (viewerUri && !isExportDisabled) {
@@ -1049,7 +1057,7 @@ export default function VaultScreen() {
               <WebView
                 source={{ uri: viewerUri }}
                 style={styles.viewerDocument}
-                originWhitelist={["*"]}
+                originWhitelist={["*"]} // Required to allow loading local file:// URIs
                 startInLoadingState
                 renderLoading={() => (
                   <View style={styles.viewerDocumentLoading}>
