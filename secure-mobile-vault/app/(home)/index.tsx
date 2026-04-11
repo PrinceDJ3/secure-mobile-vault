@@ -2,10 +2,13 @@ import { AppCard } from "@/components/AppCard";
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { VaultItem } from "@/services/database";
+import { getActiveVaultItems } from "@/services/vaultRepository";
 import { getLastFeatureVector } from "@/ml/sessionLogger";
+import { useFocusEffect } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
 import React, { useCallback, useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -104,6 +107,16 @@ export default function HomeScreen() {
   const [mlData, setMlData] = useState<Record<string, string | null>>({});
   const [featureVector, setFeatureVector] = useState<number[] | null>(null);
 
+  const [stats, setStats] = useState<VaultStats>({
+    total: 0,
+    photos: 0,
+    videos: 0,
+    files: 0,
+    totalBytes: 0,
+    lastItem: null,
+  });
+  const [lastAccess, setLastAccess] = useState<string | null>(null);
+
   const loadMlData = useCallback(async () => {
     const entries: Record<string, string | null> = {};
     for (const key of ML_KEYS) {
@@ -117,22 +130,61 @@ export default function HomeScreen() {
     loadMlData();
   }, [loadMlData]);
 
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      (async () => {
+        const [items, accessRaw] = await Promise.all([
+          getActiveVaultItems(),
+          SecureStore.getItemAsync("ml_last_access"),
+        ]);
+        if (cancelled) return;
+        setStats(computeStats(items));
+        setLastAccess(accessRaw);
+      })();
+      return () => { cancelled = true; };
+    }, []),
+  );
+
   return (
     <View style={styles.container}>
       <ScrollView
         style={styles.scrollView}
         contentContainerStyle={styles.contentContainer}
       >
-        <ScreenHeader title="Home" subtitle="Welcome to your secure app" />
+        <ScreenHeader title="Vault" subtitle="Your secure storage at a glance" />
 
         <AppCard>
-          <Text style={styles.cardTitle}>Authentication Successful</Text>
-          <Text style={styles.cardText}>
-            Your session is protected by biometric authentication.
-          </Text>
-          <Text style={styles.cardText}>
-            All your data is secure and encrypted.
-          </Text>
+          <View style={styles.securityRow}>
+            <Ionicons name="shield-checkmark" size={20} color="#30D158" />
+            <Text style={styles.securityText}>
+              All {stats.total} {stats.total === 1 ? "item" : "items"} encrypted
+            </Text>
+          </View>
+          {lastAccess && (
+            <View style={styles.securityRow}>
+              <Ionicons name="lock-closed" size={20} color="#30D158" />
+              <Text style={styles.securityText}>
+                Last access: {formatLastAccess(parseInt(lastAccess, 10))}
+              </Text>
+            </View>
+          )}
+        </AppCard>
+
+        <AppCard>
+          <View style={styles.overviewRow}>
+            <View style={styles.overviewStat}>
+              <Text style={styles.overviewValue}>{stats.total}</Text>
+              <Text style={styles.overviewLabel}>
+                {stats.total === 1 ? "Item" : "Items"}
+              </Text>
+            </View>
+            <View style={styles.overviewDivider} />
+            <View style={styles.overviewStat}>
+              <Text style={styles.overviewValue}>{formatBytes(stats.totalBytes)}</Text>
+              <Text style={styles.overviewLabel}>Storage</Text>
+            </View>
+          </View>
         </AppCard>
 
         {/* TODO: Remove — temporary ML debug card */}
@@ -186,17 +238,41 @@ const styles = StyleSheet.create({
     padding: 20,
     paddingTop: 60,
   },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: "600",
-    color: "#FFFFFF",
+  securityRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
     marginBottom: 12,
   },
-  cardText: {
-    fontSize: 16,
+  securityText: {
+    fontSize: 15,
+    color: "#FFFFFF",
+  },
+  overviewRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  overviewStat: {
+    flex: 1,
+    alignItems: "center",
+  },
+  overviewValue: {
+    fontSize: 28,
+    fontWeight: "700",
+    color: "#FFFFFF",
+    marginBottom: 4,
+  },
+  overviewLabel: {
+    fontSize: 13,
     color: "#8E8E93",
-    marginBottom: 8,
-    lineHeight: 24,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  overviewDivider: {
+    width: 1,
+    height: 40,
+    backgroundColor: "#2C2C2E",
   },
   debugCard: {
     marginTop: 20,
