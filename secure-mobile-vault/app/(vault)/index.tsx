@@ -268,6 +268,7 @@ export default function VaultScreen() {
       pickerActive.current = false;
 
       if (!result.canceled && result.assets.length > 0) {
+        setShowAddModal(false);
         await importAssets(result.assets, "photo");
       }
     } catch (error) {
@@ -298,6 +299,7 @@ export default function VaultScreen() {
       pickerActive.current = false;
 
       if (!result.canceled && result.assets.length > 0) {
+        setShowAddModal(false);
         await importAssets(result.assets, "video");
       }
     } catch (error) {
@@ -317,6 +319,7 @@ export default function VaultScreen() {
       pickerActive.current = false;
 
       if (!result.canceled && result.assets.length > 0) {
+        setShowAddModal(false);
         await importAssets(
           result.assets.map((a) => ({
             uri: a.uri,
