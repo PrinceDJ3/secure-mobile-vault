@@ -6,6 +6,7 @@ const Keys = {
   UNLOCK_START: "ml_unlock_start",
   LAST_ACCESS: "ml_last_access",
   SESSION_START: "ml_session_start",
+  PREV_SESSION_START: "ml_prev_session_start",
   HOUR_SIN: "ml_hour_sin",
   HOUR_COS: "ml_hour_cos",
   DAY_OF_WEEK: "ml_day_of_week",
@@ -28,7 +29,10 @@ export async function recordUnlockSuccess(): Promise<void> {
   const unlockStart = unlockStartRaw ? parseInt(unlockStartRaw, 10) : now;
   const unlockDuration = (now - unlockStart) / 1000;
 
-  const lastAccessRaw = await SecureStore.getItemAsync(Keys.LAST_ACCESS);
+  const [lastAccessRaw, prevSessionRaw] = await Promise.all([
+    SecureStore.getItemAsync(Keys.LAST_ACCESS),
+    SecureStore.getItemAsync(Keys.SESSION_START),
+  ]);
   const timeSinceLastAccess = lastAccessRaw
     ? (now - parseInt(lastAccessRaw, 10)) / (1000 * 60 * 60)
     : 0;
@@ -39,7 +43,7 @@ export async function recordUnlockSuccess(): Promise<void> {
   const hourCos = Math.cos((2 * Math.PI * hour) / 24);
   const dayOfWeek = (nowDate.getDay() + 6) % 7; // Sunday=0 → Monday=0 based
 
-  await Promise.all([
+  const writes: Promise<void>[] = [
     SecureStore.setItemAsync(Keys.UNLOCK_DURATION, unlockDuration.toString()),
     SecureStore.setItemAsync(
       Keys.TIME_SINCE_LAST,
@@ -50,7 +54,13 @@ export async function recordUnlockSuccess(): Promise<void> {
     SecureStore.setItemAsync(Keys.DAY_OF_WEEK, dayOfWeek.toString()),
     SecureStore.setItemAsync(Keys.LAST_ACCESS, now.toString()),
     SecureStore.setItemAsync(Keys.SESSION_START, now.toString()),
-  ]);
+  ];
+  if (prevSessionRaw) {
+    writes.push(
+      SecureStore.setItemAsync(Keys.PREV_SESSION_START, prevSessionRaw),
+    );
+  }
+  await Promise.all(writes);
 }
 
 // Called when app goes to background. Assembles and persists the final feature vector.

@@ -100,7 +100,7 @@ export default function HomeScreen() {
       (async () => {
         const [items, accessRaw] = await Promise.all([
           getActiveVaultItems(),
-          SecureStore.getItemAsync("ml_last_access"),
+          SecureStore.getItemAsync("ml_prev_session_start"),
         ]);
         if (cancelled) return;
         setStats(computeStats(items));
@@ -134,7 +134,7 @@ export default function HomeScreen() {
             <View style={styles.securityRow}>
               <Ionicons name="lock-closed" size={20} color="#30D158" />
               <Text style={styles.securityText}>
-                Last access: {formatLastAccess(parseInt(lastAccess, 10))}
+                Last session: {formatLastAccess(parseInt(lastAccess, 10))}
               </Text>
             </View>
           )}
