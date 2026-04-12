@@ -1,6 +1,8 @@
 import { AppCard } from "@/components/AppCard";
 import { CustomTabBar } from "@/components/CustomTabBar";
 import { ScreenHeader } from "@/components/ScreenHeader";
+import { scoreSession, SessionScore } from "@/ml/anomalyScorer";
+import { getLastFeatureVector } from "@/ml/sessionLogger";
 import { VaultItem } from "@/services/database";
 import { getActiveVaultItems } from "@/services/vaultRepository";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,6 +10,12 @@ import { useFocusEffect } from "@react-navigation/native";
 import * as SecureStore from "expo-secure-store";
 import React, { useCallback, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+
+const RISK_COLORS = {
+  LOW: "#30D158",
+  MEDIUM: "#FF9F0A",
+  HIGH: "#FF453A",
+} as const;
 
 function formatBytes(bytes: number): string {
   if (bytes === 0) return "0 B";
@@ -92,19 +100,22 @@ export default function HomeScreen() {
     lastItem: null,
   });
   const [lastAccess, setLastAccess] = useState<string | null>(null);
+  const [lastScore, setLastScore] = useState<SessionScore | null>(null);
 
   useFocusEffect(
     useCallback(() => {
       // Guard against setting state after the screen loses focus mid-fetch.
       let cancelled = false;
       (async () => {
-        const [items, accessRaw] = await Promise.all([
+        const [items, accessRaw, featureVector] = await Promise.all([
           getActiveVaultItems(),
           SecureStore.getItemAsync("ml_prev_session_start"),
+          getLastFeatureVector(),
         ]);
         if (cancelled) return;
         setStats(computeStats(items));
         setLastAccess(accessRaw);
+        setLastScore(scoreSession(featureVector));
       })();
       return () => {
         cancelled = true;
@@ -125,16 +136,36 @@ export default function HomeScreen() {
 
         <AppCard>
           <View style={styles.securityRow}>
-            <Ionicons name="shield-checkmark" size={20} color="#30D158" />
+            <Ionicons
+              name="shield-checkmark"
+              size={20}
+              color="#30D158"
+            />
             <Text style={styles.securityText}>
               All {stats.total} {stats.total === 1 ? "item" : "items"} encrypted
             </Text>
           </View>
           {lastAccess && (
             <View style={styles.securityRow}>
-              <Ionicons name="lock-closed" size={20} color="#30D158" />
+              <Ionicons
+                name="lock-closed"
+                size={20}
+                color={RISK_COLORS[lastScore?.risk ?? "LOW"]}
+              />
               <Text style={styles.securityText}>
                 Last session: {formatLastAccess(parseInt(lastAccess, 10))}
+              </Text>
+            </View>
+          )}
+          {lastScore && lastScore.risk !== "LOW" && (
+            <View style={styles.securityRow}>
+              <Ionicons
+                name="warning"
+                size={20}
+                color={RISK_COLORS[lastScore.risk]}
+              />
+              <Text style={[styles.securityText, { color: RISK_COLORS[lastScore.risk] }]}>
+                Last session was {lastScore.risk.toLowerCase()} risk
               </Text>
             </View>
           )}
