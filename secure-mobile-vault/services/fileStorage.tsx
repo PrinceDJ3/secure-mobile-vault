@@ -7,13 +7,11 @@ const FS = FileSystem as any;
 // Base directory for vault storage
 const VAULT_DIRECTORY = `${FS.documentDirectory}vault/`;
 const FILES_DIRECTORY = `${VAULT_DIRECTORY}files/`;
-const THUMBNAILS_DIRECTORY = `${VAULT_DIRECTORY}thumbnails/`;
 
 
 export async function initialiseVaultStorage(): Promise<void> {
   await ensureDirectoryExists(VAULT_DIRECTORY);
   await ensureDirectoryExists(FILES_DIRECTORY);
-  await ensureDirectoryExists(THUMBNAILS_DIRECTORY);
 }
 
 async function ensureDirectoryExists(directory: string): Promise<void> {
@@ -26,11 +24,6 @@ async function ensureDirectoryExists(directory: string): Promise<void> {
  // Generate the file path for an encrypted file
 export function getEncryptedFilePath(id: string): string {
   return `${FILES_DIRECTORY}${id}.enc`;
-}
-
-
-export function getThumbnailPath(id: string): string {
-  return `${THUMBNAILS_DIRECTORY}${id}_thumb.enc`;
 }
 
 
@@ -65,29 +58,6 @@ export async function readEncryptedFile(
   const encryptedData = unpackEncryptedData(packed);
 
   return decrypt(encryptedData, key);
-}
-
-export async function saveThumbnail(
-  id: string,
-  data: Buffer,
-  key: Buffer,
-): Promise<string> {
-  const encryptedData = encrypt(data, key);
-  const packed = packEncryptedData(encryptedData);
-  const filePath = getThumbnailPath(id);
-
-  await FS.writeAsStringAsync(filePath, packed.toString("base64"), {
-    encoding: FS.EncodingType.Base64,
-  });
-
-  return filePath;
-}
-
-export async function readThumbnail(
-  filePath: string,
-  key: Buffer,
-): Promise<Buffer> {
-  return readEncryptedFile(filePath, key);
 }
 
 export async function deleteEncryptedFile(filePath: string): Promise<void> {

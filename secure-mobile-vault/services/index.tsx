@@ -23,14 +23,11 @@ export {
   deleteVaultItemFiles,
   exportDecryptedFile,
   getEncryptedFilePath,
-  getThumbnailPath,
   cleanupTempFiles,
   importAndEncryptFile,
   initialiseVaultStorage,
-  readEncryptedFile,  
-  readThumbnail,
+  readEncryptedFile,
   saveEncryptedFile,
-  saveThumbnail,
 } from "./fileStorage";
 
 // Vault Repository
