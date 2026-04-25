@@ -1,5 +1,7 @@
 import numpy as np
 import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
 from sklearn.ensemble import IsolationForest
 from sklearn.metrics import roc_auc_score,classification_report,confusion_matrix
 import json 
@@ -7,7 +9,7 @@ import json
 np.random.seed(42)
 
 N_NORMAL   = 1000
-N_ANOMALY  = 200        # ~5% contamination 
+N_ANOMALY  = 200        
 CONTAMINATION = 0.05
 
 def generate_normal(n):
@@ -100,7 +102,47 @@ scores = model.decision_function(x_all)
 print("\n── Model Evaluation ──────────────────────────────────────────")
 print(classification_report(y_true, y_pred, target_names=['Anomaly', 'Normal']))
 print("Confusion Matrix:")
-print(confusion_matrix(y_true, y_pred))
+# Treat "Anomaly" (-1) as the positive class since that's what we want to detect.
+cm = confusion_matrix(y_true, y_pred, labels=[-1, 1])
+tp, fn = cm[0, 0], cm[0, 1]
+fp, tn = cm[1, 0], cm[1, 1]
+print(cm)
+
+precision = tp / (tp + fp) if (tp + fp) else 0.0
+recall    = tp / (tp + fn) if (tp + fn) else 0.0
+f1        = 2 * precision * recall / (precision + recall) if (precision + recall) else 0.0
+accuracy  = (tp + tn) / cm.sum()
+
+# Plot confusion matrix as a heatmap with TP/FP/FN/TN labels
+labels = ["Anomaly", "Normal"]
+cm_df = pd.DataFrame(cm, index=labels, columns=labels)
+
+group_names  = np.array([["TP", "FN"], ["FP", "TN"]])
+group_counts = np.array([[f"{v:d}" for v in row] for row in cm])
+group_pct    = np.array([[f"{v / cm.sum():.1%}" for v in row] for row in cm])
+annotations  = np.array([
+    [f"{name}\n{count}\n{pct}"
+     for name, count, pct in zip(name_row, count_row, pct_row)]
+    for name_row, count_row, pct_row in zip(group_names, group_counts, group_pct)
+])
+
+plt.figure(figsize=(6, 5))
+sns.heatmap(
+    cm_df,
+    annot=annotations,
+    fmt="",
+    cmap="Blues",
+    cbar=True,
+    linewidths=0.5,
+    linecolor="white",
+    square=True,
+)
+plt.title("Isolation Forest - Confusion Matrix")
+plt.xlabel("Predicted Label")
+plt.ylabel("True Label")
+plt.tight_layout()
+plt.savefig("ml/confusion_matrix.png", dpi=150)
+plt.show()
 
 # ROC-AUC (convert IF labels: -1→0, 1→1)
 y_true_bin = (y_true == 1).astype(int)

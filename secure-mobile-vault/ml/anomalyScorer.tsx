@@ -40,28 +40,6 @@ export interface SessionScore {
   };
 }
 
-interface SessionData {
-  hour: number;
-  day_of_week: number;
-  time_since_last_access: number;
-  unlock_duration: number;
-  session_duration: number;
-}
-
-export function buildFeatureVector(sessionData: SessionData): number[] {
-  const hourSin = Math.sin((2 * Math.PI * sessionData.hour) / 24);
-  const hourCos = Math.cos((2 * Math.PI * sessionData.hour) / 24);
-
-  return [
-    hourSin,
-    hourCos,
-    sessionData.day_of_week,
-    sessionData.time_since_last_access,
-    sessionData.unlock_duration,
-    sessionData.session_duration,
-  ];
-}
-
 function normalise(features: number[]): number[] {
   return features.map(
     (value, i) => (value - MODEL.means[i]) / MODEL.stds[i],
