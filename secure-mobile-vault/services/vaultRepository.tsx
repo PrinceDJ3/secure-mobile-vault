@@ -22,7 +22,6 @@ export interface CreateVaultItemInput {
   folder_id?: string;
 }
 
-
 export async function createVaultItem(
   input: CreateVaultItemInput,
 ): Promise<VaultItem> {
@@ -52,7 +51,7 @@ export async function createVaultItem(
   return getVaultItemById(id) as Promise<VaultItem>;
 }
 
-export async function getVaultItemById(id: string): Promise<VaultItem | null> {
+async function getVaultItemById(id: string): Promise<VaultItem | null> {
   const db = await getDatabase();
   return db.getFirstAsync<VaultItem>("SELECT * FROM vault_items WHERE id = ?", [
     id,
@@ -63,16 +62,6 @@ export async function getActiveVaultItems(): Promise<VaultItem[]> {
   const db = await getDatabase();
   return db.getAllAsync<VaultItem>(
     "SELECT * FROM vault_items ORDER BY created_at DESC",
-  );
-}
-
-export async function getVaultItemsByType(
-  fileType: "photo" | "video" | "file",
-): Promise<VaultItem[]> {
-  const db = await getDatabase();
-  return db.getAllAsync<VaultItem>(
-    "SELECT * FROM vault_items WHERE file_type = ? ORDER BY created_at DESC",
-    [fileType],
   );
 }
 
@@ -102,17 +91,6 @@ export async function permanentlyDeleteVaultItem(id: string): Promise<void> {
   }
 }
 
-export async function moveToFolder(
-  itemId: string,
-  folderId: string | null,
-): Promise<void> {
-  const db = await getDatabase();
-  await db.runAsync(
-    "UPDATE vault_items SET folder_id = ?, updated_at = ? WHERE id = ?",
-    [folderId, now(), itemId],
-  );
-}
-
 export async function renameVaultItem(
   id: string,
   newName: string,
@@ -139,69 +117,57 @@ export async function createFolder(input: CreateFolderInput): Promise<Folder> {
   await db.runAsync(
     `INSERT INTO folders (id, name, parent_id, created_at, updated_at)
      VALUES (?, ?, ?, ?, ?)`,
-    [
-      id,
-      input.name,
-      input.parent_id || null,
-      timestamp,
-      timestamp,
-    ]
+    [id, input.name, input.parent_id || null, timestamp, timestamp],
   );
 
   return getFolderById(id) as Promise<Folder>;
 }
 
-export async function getFolderById(id: string): Promise<Folder | null> {
+async function getFolderById(id: string): Promise<Folder | null> {
   const db = await getDatabase();
-  return db.getFirstAsync<Folder>('SELECT * FROM folders WHERE id = ?', [id]);
+  return db.getFirstAsync<Folder>("SELECT * FROM folders WHERE id = ?", [id]);
 }
+
 export async function getRootFolders(): Promise<Folder[]> {
   const db = await getDatabase();
   return db.getAllAsync<Folder>(
-    'SELECT * FROM folders WHERE parent_id IS NULL ORDER BY name'
+    "SELECT * FROM folders WHERE parent_id IS NULL ORDER BY name",
   );
 }
 
 export async function getChildFolders(parentId: string): Promise<Folder[]> {
   const db = await getDatabase();
   return db.getAllAsync<Folder>(
-    'SELECT * FROM folders WHERE parent_id = ? ORDER BY name',
-    [parentId]
-  );
-}
-
-export async function getAllFolders(): Promise<Folder[]> {
-  const db = await getDatabase();
-  return db.getAllAsync<Folder>(
-    'SELECT * FROM folders ORDER BY name'
+    "SELECT * FROM folders WHERE parent_id = ? ORDER BY name",
+    [parentId],
   );
 }
 
 export async function updateFolder(
   id: string,
-  updates: Partial<Pick<Folder, 'name' | 'parent_id'>>
+  updates: Partial<Pick<Folder, "name" | "parent_id">>,
 ): Promise<void> {
   const db = await getDatabase();
   const fields: string[] = [];
   const values: (string | null)[] = [];
 
   if (updates.name !== undefined) {
-    fields.push('name = ?');
+    fields.push("name = ?");
     values.push(updates.name);
   }
   if (updates.parent_id !== undefined) {
-    fields.push('parent_id = ?');
+    fields.push("parent_id = ?");
     values.push(updates.parent_id);
   }
 
   if (fields.length > 0) {
-    fields.push('updated_at = ?');
+    fields.push("updated_at = ?");
     values.push(now());
     values.push(id);
 
     await db.runAsync(
-      `UPDATE folders SET ${fields.join(', ')} WHERE id = ?`,
-      values
+      `UPDATE folders SET ${fields.join(", ")} WHERE id = ?`,
+      values,
     );
   }
 }
@@ -212,12 +178,12 @@ export async function deleteFolder(id: string): Promise<void> {
   const allFolderIds = await collectFolderTree(id);
 
   const items = await db.getAllAsync<VaultItem>(
-    `SELECT id FROM vault_items WHERE folder_id IN (${allFolderIds.map(() => '?').join(',')})`,
+    `SELECT id FROM vault_items WHERE folder_id IN (${allFolderIds.map(() => "?").join(",")})`,
     allFolderIds,
   );
   await Promise.all(items.map((item) => deleteVaultItemFiles(item.id)));
 
-  await db.runAsync('DELETE FROM folders WHERE id = ?', [id]);
+  await db.runAsync("DELETE FROM folders WHERE id = ?", [id]);
 }
 
 async function collectFolderTree(rootId: string): Promise<string[]> {
@@ -228,7 +194,7 @@ async function collectFolderTree(rootId: string): Promise<string[]> {
   while (queue.length > 0) {
     const parentId = queue.shift()!;
     const children = await db.getAllAsync<{ id: string }>(
-      'SELECT id FROM folders WHERE parent_id = ?',
+      "SELECT id FROM folders WHERE parent_id = ?",
       [parentId],
     );
     for (const child of children) {
