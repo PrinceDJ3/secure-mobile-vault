@@ -1,57 +1,26 @@
 // Database
-export {
-  closeDatabase,
-  getDatabase,
-  type Folder,
-  type VaultItem,
-} from "./database";
-
-// Encryption
-export {
-  decrypt,
-  decryptString,
-  encrypt,
-  encryptString,
-  packEncryptedData,
-  unpackEncryptedData,
-  type EncryptedData,
-} from "./encryption";
+export { type Folder, type VaultItem } from "./database";
 
 // File Storage
 export {
-  deleteEncryptedFile,
-  deleteVaultItemFiles,
-  exportDecryptedFile,
-  getEncryptedFilePath,
   cleanupTempFiles,
+  exportDecryptedFile,
   importAndEncryptFile,
   initialiseVaultStorage,
-  readEncryptedFile,
-  saveEncryptedFile,
 } from "./fileStorage";
 
 // Vault Repository
 export {
-  // Folders
   createFolder,
-  // Vault Items
   createVaultItem,
   deleteFolder,
   generateId,
-  getActiveVaultItems,
-  getAllFolders,
   getChildFolders,
-  getFolderById,
   getRootFolders,
-  getVaultItemById,
   getVaultItemsByFolder,
-  getVaultItemsByType,
-  moveToFolder,
   permanentlyDeleteVaultItem,
   renameVaultItem,
   updateFolder,
-  type CreateFolderInput,
-  type CreateVaultItemInput,
 } from "./vaultRepository";
 
 // Settings
