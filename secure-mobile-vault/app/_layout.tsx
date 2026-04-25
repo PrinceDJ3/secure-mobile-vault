@@ -51,6 +51,7 @@ export default function RootLayout() {
   }, []);
 
   const onSignOut = useCallback(async () => {
+    await recordSessionEnd();
     await SecureStore.deleteItemAsync(AUTH_KEY);
     setIsAuthenticated(false);
   }, []);
