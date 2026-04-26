@@ -13,9 +13,13 @@ import { Alert, LayoutAnimation, Platform, ScrollView, StyleSheet, Text, Touchab
 
 export default function SettingsScreen() {
   const { onSignOut } = useAuth();
+  // Lets us push the new timeout into the running inactivity timer.
   const { reloadTimeout } = useInactivity();
+  // Read-only risk level — used to block the destructive Delete action.
   const { riskLevel } = useRiskLevel();
+  // Cleared on full vault wipe so the next session has to derive a new key.
   const { setEncryptionKey } = useVault();
+  // Starts at 0 ("Off") and is replaced once the persisted value loads.
   const [selectedTimeout, setSelectedTimeout] = useState<number>(0);
   const [expanded, setExpanded] = useState(false);
 
@@ -23,6 +27,8 @@ export default function SettingsScreen() {
     getAutoLockTimeout().then(setSelectedTimeout);
   }, []);
 
+  // configureNext animates the next layout pass — used so the options list
+  // expands/collapses smoothly instead of snapping.
   const toggleExpanded = () => {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setExpanded((prev) => !prev);
@@ -44,6 +50,9 @@ export default function SettingsScreen() {
       ]);
   };
 
+  // Destructive wipe. Gated on risk level (blocked at MEDIUM/HIGH so an
+  // attacker who reached settings during an anomalous session can't nuke
+  // the vault) and behind a double confirmation.
   const handleDeleteVault = () => {
     if (riskLevel === 'HIGH') {
       Alert.alert(
@@ -80,6 +89,9 @@ export default function SettingsScreen() {
                   style: 'destructive',
                   onPress: async () => {
                     try {
+                      // Order matters: wipe disk → drop the in-memory key →
+                      // sign out. Anything else risks leaving a key around
+                      // pointing at data that's already gone.
                       await deleteAllVaultData();
                       setEncryptionKey(null);
                       onSignOut();
@@ -316,7 +328,7 @@ const styles = StyleSheet.create({
     opacity: 0.6,
   },
   deleteVaultButtonTextDisabled: {
-    color: '#8E8E93',
+    color: "#8E8E93",
   },
   riskBanner: {
     flexDirection: 'row',
