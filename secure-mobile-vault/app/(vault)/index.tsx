@@ -3,6 +3,9 @@ import { EmptyState } from "@/components/EmptyState";
 import { ScreenHeader } from "@/components/ScreenHeader";
 import { useRiskLevel } from "@/context/RiskContext";
 import { useVault } from "@/context/VaultContext";
+// Services layer: all encryption, file I/O, and SQLite access lives behind
+// these functions. Keeping them out of the component means the UI never
+// handles raw keys, file paths, or SQL directly.
 import {
 cleanupTempFiles,
   createFolder,
@@ -96,15 +99,26 @@ function getFileType(mimeType: string): "photo" | "video" | "file" {
 }
 
 export default function VaultScreen() {
+  // In-memory AES key. Null means the user must unlock again.
   const { encryptionKey } = useVault();
+  // Risk-level signals from the anomaly detector:
+  //   needsFileReauth / fileReauthCompleted – gate file viewing behind biometrics
+  //                                           at MEDIUM/HIGH risk.
+  //   isExportDisabled                      – hides Share at HIGH risk to block
+  //                                           data exfiltration.
+  //   reauthInProgress / pickerActive       – refs read by AppSessionManager so
+  //                                           biometric prompts and native
+  //                                           pickers don't trigger a sign-out.
   const { needsFileReauth, fileReauthCompleted, completeFileReauth, isExportDisabled, reauthInProgress, pickerActive } = useRiskLevel();
   const [showAddModal, setShowAddModal] = useState(false);
   const [showCreateFolderModal, setShowCreateFolderModal] = useState(false);
   const [folderName, setFolderName] = useState("");
   const [isCreatingFolder, setIsCreatingFolder] = useState(false);
+  // Stops a double-tap from opening two pickers at once.
   const [isPicking, setIsPicking] = useState(false);
   const [isImporting, setIsImporting] = useState(false);
   const [isDecrypting, setIsDecrypting] = useState(false);
+  // `viewerUri` is a temp decrypted file — wiped on close.
   const [viewerItem, setViewerItem] = useState<VaultItem | null>(null);
   const [viewerUri, setViewerUri] = useState<string | null>(null);
   const [showRenameItemModal, setShowRenameItemModal] = useState(false);
@@ -116,11 +130,13 @@ export default function VaultScreen() {
   const [folders, setFolders] = useState<Folder[]>([]);
   const [vaultItems, setVaultItems] = useState<VaultItem[]>([]);
   const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  // Tracks parent folders for in-screen navigation (no router involved).
+  // Parent-folder breadcrumb. Kept in local state so the whole vault stays
+  // on one screen and risk/auth gating only has to apply once.
   const [folderStack, setFolderStack] = useState<
     { id: string | null; name: string }[]
   >([]);
 
+  // Root folders use a different query than children of a known folder.
   const loadFolders = useCallback(async () => {
     try {
       const result =
@@ -142,6 +158,7 @@ export default function VaultScreen() {
     }
   }, [currentFolderId]);
 
+  // Folders and items live in different tables, so load them in parallel.
   const loadContent = useCallback(async () => {
     await Promise.all([loadFolders(), loadVaultItems()]);
   }, [loadFolders, loadVaultItems]);
@@ -150,6 +167,7 @@ export default function VaultScreen() {
     loadContent();
   }, [loadContent]);
 
+  // Push the current location before descending so back can pop to it.
   const navigateIntoFolder = (folder: Folder) => {
     setFolderStack((prev) => [
       ...prev,
@@ -166,6 +184,9 @@ export default function VaultScreen() {
     }
   };
 
+  // Encrypt → write file → insert DB row, in that order, so a row never
+  // points at a missing file. On partial failure we keep what succeeded
+  // instead of rolling back.
   const importAssets = async (
     assets: { uri: string; fileName?: string | null; mimeType?: string | null }[],
     defaultType: "photo" | "video" | "file"
@@ -246,6 +267,10 @@ export default function VaultScreen() {
     }
   };
 
+  // Picker flows (pickPhotos / pickVideos / pickFiles):
+  // set pickerActive.current before launching the native UI so the app
+  // doesn't sign out on the background event, and ALWAYS clear it again —
+  // even on error — or future real backgrounds will be ignored too.
   const pickPhotos = async () => {
     try {
       const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
@@ -312,6 +337,7 @@ export default function VaultScreen() {
   const pickFiles = async () => {
     try {
       pickerActive.current = true;
+      // copyToCacheDirectory makes the URI readable no matter what.
       const result = await DocumentPicker.getDocumentAsync({
         multiple: true,
         copyToCacheDirectory: true,
@@ -336,6 +362,7 @@ export default function VaultScreen() {
     }
   };
 
+  // Decrypts to a temp file and shows it in the viewer.
   const openItem = async (item: VaultItem) => {
     setIsDecrypting(true);
     try {
@@ -351,15 +378,16 @@ export default function VaultScreen() {
     }
   };
 
+  // Tap-to-view. Needs the encryption key, plus a biometric reauth at
+  // MEDIUM/HIGH risk (once per session).
   const handleItemPress = async (item: VaultItem) => {
     if (!encryptionKey) {
       Alert.alert("Error", "Encryption key not available. Please re-authenticate.");
       return;
     }
 
-    // At MEDIUM/HIGH risk, require biometric re-auth before viewing files.
     if (needsFileReauth && !fileReauthCompleted) {
-      // Pause inactivity timer during the biometric prompt.
+      // Keeps the session alive while the biometric prompt is on screen.
       reauthInProgress.current = true;
       try {
         const result = await LocalAuthentication.authenticateAsync({
@@ -382,10 +410,14 @@ export default function VaultScreen() {
   const closeViewer = async () => {
     setViewerItem(null);
     setViewerUri(null);
-    // Wipe decrypted copies from temp so plaintext doesn't persist on disk.
+    // Wipe ALL decrypted copies from the temp directory, not just this item.
+    // This protects against earlier viewer sessions that might have crashed
+    // before cleanup, and keeps plaintext off disk between views.
     await cleanupTempFiles();
   };
 
+  // Routes the "Add to Vault" rows. Folder swaps to the create-folder modal;
+  // the picker rows are guarded by isPicking.
   const handleOptionPress = async (optionId: string) => {
     if (optionId === "folder") {
       setShowAddModal(false);
@@ -414,6 +446,7 @@ export default function VaultScreen() {
     }
   };
 
+  // Long-press action sheet for folders.
   const handleFolderLongPress = (folder: Folder) => {
     Alert.alert(folder.name, "What would you like to do?", [
       {
@@ -922,6 +955,9 @@ export default function VaultScreen() {
           </Pressable>
         </KeyboardAvoidingView>
       </Modal>
+
+      {/* One modal per file_type so each viewer (Image / VideoView / WebView)
+          mounts and unmounts cleanly with its own native resources. */}
 
       {/* Photo Viewer Modal */}
       <Modal
