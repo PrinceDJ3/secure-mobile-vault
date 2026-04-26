@@ -13,6 +13,11 @@ import * as SecureStore from "expo-secure-store";
 import { useEffect, useState } from "react";
 import { Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
+// SecureStore keys.
+// AUTH_KEY flag used by the route guard.
+// ENCRYPTION_KEY_STORE holds the base64 AES key it survives sign-out so
+// previously-encrypted files stay decryptable. Only the Delete Vault flow
+// in Settings clears it.
 const AUTH_KEY = "USER_AUTHENTICATED";
 const ENCRYPTION_KEY_STORE = "VAULT_ENCRYPTION_KEY";
 
@@ -27,6 +32,8 @@ export default function AuthScreen() {
     checkBiometricSupport();
   }, []);
 
+  // Three-step gate: hardware present → user has enrolled → which kind.
+  // The detected type is only used to label the sign-in button (Face / Fingerprint).
   const checkBiometricSupport = async () => {
     try {
       const compatible = await LocalAuthentication.hasHardwareAsync();
@@ -57,6 +64,9 @@ export default function AuthScreen() {
     }
   };
 
+  // Returns the persisted AES key, or generates and stores a fresh one on
+  // first launch. The key is only ever held in memory after this call —
+  // SecureStore is the source of truth.
   const loadOrCreateEncryptionKey = async (): Promise<Buffer> => {
     const existing = await SecureStore.getItemAsync(ENCRYPTION_KEY_STORE);
     if (existing) {
@@ -70,6 +80,13 @@ export default function AuthScreen() {
     return key;
   };
 
+  // Sign-in flow. Steps, in order:
+  //   1. record the unlock attempt (ML telemetry)
+  //   2. prompt biometric (or passcode fallback)
+  //   3. on success: record the success, score the previous session, load
+  //      the encryption key into context, prepare vault directories,
+  //      flip the auth flag, and call onSignIn so the route guard moves
+  //      the user to /(home).
   const handleBiometricAuth = async () => {
     try {
       await recordUnlockStart();
@@ -87,6 +104,7 @@ export default function AuthScreen() {
         // await injectTestVector("MEDIUM");
         // await injectTestVector("HIGH");
 
+        // The risk level updates the RiskContext as soon as the model returns.
         getLastFeatureVector().then((vector) => {
           const assessment = scoreSession(vector);
           if (assessment) {

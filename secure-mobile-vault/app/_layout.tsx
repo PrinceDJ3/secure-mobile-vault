@@ -12,6 +12,8 @@ import { AppState, AppStateStatus, View } from "react-native";
 
 const AUTH_KEY = "USER_AUTHENTICATED";
 
+// Route guard. Redirects between the (auth) group and the rest of the app
+// based on the persisted auth flag. `null` means still resolving
 function useProtectedRoute(isAuthenticated: boolean | null) {
   const segments = useSegments();
   const router = useRouter();
@@ -30,6 +32,8 @@ function useProtectedRoute(isAuthenticated: boolean | null) {
 }
 
 export default function RootLayout() {
+  // Starts as null while the app checks if the user is logged in.
+  // This stops the app from redirecting before the check finishes.
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
 
   const checkAuthStatus = useCallback(async () => {
@@ -50,6 +54,8 @@ export default function RootLayout() {
     setIsAuthenticated(true);
   }, []);
 
+  // Save the session log before logging the user out.
+  // If we log out first, the app may not know which session to attach the event to.
   const onSignOut = useCallback(async () => {
     await recordSessionEnd();
     await SecureStore.deleteItemAsync(AUTH_KEY);
@@ -82,10 +88,13 @@ export default function RootLayout() {
   );
 }
 
+// Forces re-authentication every time the app leaves the foreground.
+// Biometric prompts and document/image pickers also trigger inactive/
+// background events, so RiskLevel's reauthInProgress / pickerActive refs
+// are checked to tell those apart from a real backgrounding.
 function AppSessionManager({
   children,
   checkAuthStatus,
-  onSignOut,
 }: {
   children: React.ReactNode;
   checkAuthStatus: () => Promise<void>;
@@ -100,6 +109,8 @@ function AppSessionManager({
         appState.current === "active" &&
         nextAppState.match(/inactive|background/)
       ) {
+        // System UI (Face ID / picker) is on screen — keep the session alive,
+        // otherwise the user would be kicked out mid-prompt.
         if (reauthInProgress.current || pickerActive.current) {
           appState.current = nextAppState;
           return;
@@ -136,6 +147,8 @@ function AppContent() {
   const { onUserActivity } = useInactivity();
 
   return (
+    // Watches for any tap so the inactivity timer can reset.
+    // Returning false lets buttons and scroll views still work normally.
     <View
       style={{ flex: 1 }}
       onStartShouldSetResponderCapture={() => {
