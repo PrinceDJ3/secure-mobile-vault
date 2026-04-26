@@ -25,6 +25,8 @@ function formatBytes(bytes: number): string {
   return `${value % 1 === 0 ? value : value.toFixed(1)} ${units[i]}`;
 }
 
+// Relative timestamp ("Just now", "5m ago", "Yesterday", …) used for
+// per-item activity. Falls back to a short date once it's older than a week.
 function getTime(isoString: string): string {
   const date = new Date(isoString);
   const now = new Date();
@@ -41,6 +43,8 @@ function getTime(isoString: string): string {
   return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+// Absolute time-of-day formatter for the "Last session" line —
+// "Today at 4:12 PM" / "Apr 25 at 4:12 PM".
 function formatLastAccess(timestampMs: number): string {
   const date = new Date(timestampMs);
   const now = new Date();
@@ -69,6 +73,8 @@ interface VaultStats {
   lastItem: VaultItem | null;
 }
 
+// Aggregates counts/sizes for the dashboard cards.
+// Assumes `items` is already ordered DESC.
 function computeStats(items: VaultItem[]): VaultStats {
   let photos = 0;
   let videos = 0;
@@ -102,11 +108,14 @@ export default function HomeScreen() {
   const [lastAccess, setLastAccess] = useState<string | null>(null);
   const [lastScore, setLastScore] = useState<SessionScore | null>(null);
 
+  // Re-runs every time the Home screen opens focus so the dashboard reflects
+  // changes made elsewhere (new items, new session, updated risk score).
   useFocusEffect(
     useCallback(() => {
       // Guard against setting state after the screen loses focus mid-fetch.
       let cancelled = false;
       (async () => {
+        // Three independent reads — fired in parallel and awaited together.
         const [items, accessRaw, featureVector] = await Promise.all([
           getActiveVaultItems(),
           SecureStore.getItemAsync("ml_prev_session_start"),
@@ -115,6 +124,8 @@ export default function HomeScreen() {
         if (cancelled) return;
         setStats(computeStats(items));
         setLastAccess(accessRaw);
+        // Run the anomaly model on the previous session's features so the
+        // user sees the risk verdict for the session they just finished.
         setLastScore(scoreSession(featureVector));
       })();
       return () => {
