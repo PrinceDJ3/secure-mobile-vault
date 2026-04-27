@@ -189,7 +189,7 @@ File-based routing. Each route group corresponds to a section of the app.
 | File | Description |
 | --- | --- |
 | `sessionLogger.tsx` | Captures per-session behavioural features used for scoring. |
-| `anomalyScorer.tsx` | On-device Isolation Forest scorer + `explainScore` helper. |
+| `anomalyScorer.tsx` | On-device Isolation Forest scorer. |
 | `isolation_forest.py` | Offline training script for the Isolation Forest model. |
 | `model_thresholds.json` | Exported thresholds consumed by `anomalyScorer.tsx` at runtime. |
 | `confusion_matrix.png` | Confusion-matrix figure generated for the dissertation. |
