@@ -128,11 +128,12 @@ export async function getLastFeatureVector(): Promise<number[] | null> {
  * [hour_sin, hour_cos, day_of_week, time_since_last_access, unlock_duration, session_duration]
  */
 export async function injectTestVector(
-  risk: "MEDIUM" | "HIGH",
+  risk: "LOW" | "MEDIUM" | "HIGH",
 ): Promise<void> {
   if (!__DEV__) return;
 
   const vectors: Record<string, number[]> = {
+    LOW: [-0.147, -0.431, 3, 12, 3, 125],
     MEDIUM: [-0.147, -0.431, 3, 50, 3, 125],
     HIGH: [-0.147, -0.431, 3, 100, 15, 125],
   };
