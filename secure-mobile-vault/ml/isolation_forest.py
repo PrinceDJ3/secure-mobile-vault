@@ -161,10 +161,7 @@ export = {
     "feature_names":    FEATURE_NAMES,
     "means":  [round(v, 6) for v in means],
     "stds":   [round(v, 6) for v in stds],
-    "mins":   [round(v, 6) for v in X_normal.min(axis=0).tolist()],
-    "maxs":   [round(v, 6) for v in X_normal.max(axis=0).tolist()],
-    "roc_auc":          round(roc_auc, 4)
 }
 
-with open("ml/model_thresholds1.json", "w") as f:
+with open("ml/model_thresholds.json", "w") as f:
     json.dump(export, f, indent=2)

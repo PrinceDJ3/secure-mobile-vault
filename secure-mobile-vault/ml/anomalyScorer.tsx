@@ -13,12 +13,6 @@ interface ModelParams {
   readonly feature_names: readonly string[];
   readonly means: readonly number[];
   readonly stds: readonly number[];
-  readonly mins: readonly number[];
-  readonly maxs: readonly number[];
-  readonly contamination: number;
-  readonly n_estimators: number;
-  readonly training_samples: number;
-  readonly roc_auc: number;
 }
 
 const MODEL: ModelParams = Object.freeze(modelThresholds);
@@ -52,7 +46,7 @@ function computeDistance(normalised: number[]): number {
 
 function classifyRisk(score: number): Risk {
   if (score >= MODEL.threshold) return "LOW";
-  if (score >= MODEL.threshold_high) return "MEDIUM";
+  if (score >= MODEL.threshold_medium) return "MEDIUM";
   return "HIGH";
 }
 
