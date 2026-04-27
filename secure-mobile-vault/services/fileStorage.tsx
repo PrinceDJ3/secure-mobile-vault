@@ -22,12 +22,12 @@ async function ensureDirectoryExists(directory: string): Promise<void> {
 }
 
  // Generate the file path for an encrypted file
-export function getEncryptedFilePath(id: string): string {
+function getEncryptedFilePath(id: string): string {
   return `${FILES_DIRECTORY}${id}.enc`;
 }
 
 
-export async function saveEncryptedFile(
+async function saveEncryptedFile(
   id: string,
   data: Buffer,
   key: Buffer,
@@ -46,7 +46,7 @@ export async function saveEncryptedFile(
 
 //Read and decrypt a file from storage
  
-export async function readEncryptedFile(
+async function readEncryptedFile(
   filePath: string,
   key: Buffer,
 ): Promise<Buffer> {
@@ -60,7 +60,7 @@ export async function readEncryptedFile(
   return decrypt(encryptedData, key);
 }
 
-export async function deleteEncryptedFile(filePath: string): Promise<void> {
+async function deleteEncryptedFile(filePath: string): Promise<void> {
   const info = await FS.getInfoAsync(filePath);
   if (info.exists) {
     await FS.deleteAsync(filePath);

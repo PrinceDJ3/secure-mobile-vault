@@ -4,7 +4,7 @@ import * as ExpoCrypto from 'expo-crypto';
 
 const IV_LENGTH = 16; // bytes (128 bits for AES)
 
-export interface EncryptedData {
+interface EncryptedData {
   ciphertext: string; 
   iv: string; 
   hmac: string; 
@@ -87,20 +87,6 @@ export function decrypt(encryptedData: EncryptedData, key: Buffer): Buffer {
   );
 
   return wordArrayToBuffer(decrypted);
-}
-
-// Encrypt a string and return base64 encoded result
-
-export function encryptString(plaintext: string, key: Buffer): EncryptedData {
-  const data = Buffer.from(plaintext, 'utf8');
-  return encrypt(data, key);
-}
-
-// Decrypt to a string
-
-export function decryptString(encryptedData: EncryptedData, key: Buffer): string {
-  const decrypted = decrypt(encryptedData, key);
-  return decrypted.toString('utf8');
 }
 
 /**
